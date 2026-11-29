@@ -6,12 +6,12 @@ celery==5.7.0
 redis==5.0.1
 django-celery-beat==2.9.0
 requests==2.34.2
-google-api-python-client==2.201.0
+google-api-python-client==2.202.0
 google-analytics-data==0.23.3
-google-auth==2.62.1
+google-auth==2.63.1
 google-auth-oauthlib==1.5.0
 python-dotenv==1.2.4
-gunicorn==27.0.0
+gunicorn==27.0.1
 whitenoise==6.12.0
 psycopg2-binary==2.9.13
 Pillow==13.0.0
@@ -19,15 +19,15 @@ weasyprint==70.0
 anthropic>=1.17.0,<2          # 2.x moves to API version 2026-10-21 — separate migration
 cryptography==50.0.2
 tenacity==9.2.1
-phonenumbers==9.0.43
-boto3==1.43.127
+phonenumbers==9.0.44
+boto3==1.44.12
 moviepy==1.0.3
 python-dateutil==2.9.0.post0
 croniter==6.2.4
 channels==4.3.2
 channels-redis==4.3.0
 daphne==4.2.3
-autobahn==26.11.1            # daphne dependency — pinned for security fixes
+autobahn==26.11.2            # daphne dependency — pinned for security fixes
 
 # ── Stage 2 security build-out (auth hardening) ──────────────────────────────
 argon2-cffi==25.1.0          # password hashing (replaces PBKDF2 default)
@@ -35,5 +35,5 @@ django-axes==8.3.1           # brute-force lockout
 user-agents==2.2.0           # parse User-Agent for session display
 
 # ── Stage 3 security build-out (MFA) ─────────────────────────────────────────
-pyotp==2.10.0                 # RFC-6238 TOTP
+pyotp==2.12.1                 # RFC-6238 TOTP
 qrcode[pil]==8.2             # QR code generation for authenticator apps

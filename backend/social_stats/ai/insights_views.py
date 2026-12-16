@@ -417,11 +417,6 @@ def competitor_insight(request):
     )
 
     ai = AIClient(client=client, user=request.user, feature='competitor_insight')
-    cfg = prompts.build('competitor_insight',
-                        competitor_name=comp.name,
-                        platform=getattr(comp, 'platform', '') or '',
-                        snapshots=snaps_clean,
-                        our_snapshot=our_total)
     try:
         data = _ai_call_json(ai=ai, template='competitor_insight',
                              competitor_name=comp.name,

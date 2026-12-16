@@ -66,8 +66,12 @@ class WhatsAppAccountViewSet(TenantScopedMixin, viewsets.ModelViewSet):
             return Response({'ok': False, 'error': 'auth', 'detail': str(e)}, status=400)
         except WhatsAppProviderError as e:
             return Response({'ok': False, 'error': 'api', 'detail': str(e)}, status=400)
-        except Exception as e:
-            return Response({'ok': False, 'error': 'unknown', 'detail': str(e)}, status=400)
+        except Exception:
+            # Unexpected failures can carry internals (URLs, stack details) —
+            # log them, tell the user only that it failed.
+            logger.exception('WhatsApp test_connection failed for account=%s', account.id)
+            return Response({'ok': False, 'error': 'unknown',
+                             'detail': 'Could not reach the WhatsApp provider. Please try again.'}, status=400)
 
     @action(detail=True, methods=['post'])
     def rotate_webhook_token(self, request, pk=None):
@@ -188,13 +192,15 @@ class WhatsAppContactViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         if not list_id:
             return Response({'error': 'list_id is required'}, status=400)
 
-        contacts = list(self.get_queryset().filter(id__in=ids))
         try:
             target = WhatsAppContactList.objects.get(id=list_id, client_id=self._resolved_client_id())
         except WhatsAppContactList.DoesNotExist:
             return Response({'error': 'list not found'}, status=404)
-        target.contacts.add(*contacts)
-        return Response({'added': len(contacts)})
+        # Only this list's workspace: agency users can see several workspaces.
+        contacts = self.get_queryset().filter(id__in=ids, client_id=target.client_id)
+        new = list(contacts.exclude(lists=target))
+        target.contacts.add(*new)
+        return Response({'added': len(new)})
 
     @action(detail=False, methods=['get'], url_path='export_csv')
     def export_csv(self, request):
@@ -218,16 +224,19 @@ class WhatsAppContactListViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     def add_contacts(self, request, pk=None):
         target = self.get_object()
         ids = request.data.get('ids') or []
-        contacts = WhatsAppContact.objects.filter(id__in=ids, client_id=target.client_id)
-        target.contacts.add(*contacts)
-        return Response({'added': contacts.count()})
+        already = set(target.contacts.values_list('id', flat=True))
+        new = [c for c in WhatsAppContact.objects.filter(id__in=ids, client_id=target.client_id)
+               if c.id not in already]
+        target.contacts.add(*new)
+        return Response({'added': len(new)})          # newly added, not the ids sent
 
     @action(detail=True, methods=['post'])
     def remove_contacts(self, request, pk=None):
         target = self.get_object()
         ids = request.data.get('ids') or []
-        target.contacts.remove(*WhatsAppContact.objects.filter(id__in=ids))
-        return Response({'removed': len(ids)})
+        members = list(target.contacts.filter(id__in=ids))
+        target.contacts.remove(*members)
+        return Response({'removed': len(members)})    # actually removed, not the ids sent
 
 
 # ── Templates ─────────────────────────────────────────────────────────────────
@@ -398,6 +407,8 @@ class WhatsAppCampaignViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def retry_failed(self, request, pk=None):
         campaign = self.get_object()
+        if campaign.status == 'cancelled':
+            return Response({'error': 'Cannot retry a cancelled campaign'}, status=400)
         failed = WhatsAppMessage.objects.filter(campaign=campaign, status='failed')
         count = 0
         for msg in failed.iterator():
@@ -638,6 +649,11 @@ class WhatsAppInboxThreadView(APIView):
                 return Response({'error': 'access denied'}, status=403)
         elif not _is_superadmin(request):
             return Response({'error': 'access denied'}, status=403)
+
+        # Opening the thread reads it: clears the inbox's unread badge.
+        WhatsAppMessage.objects.filter(
+            contact=contact, direction='inbound', read_at__isnull=True,
+        ).update(read_at=timezone.now())
 
         msgs = (WhatsAppMessage.objects
                 .filter(contact=contact)

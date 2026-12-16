@@ -339,21 +339,16 @@ def chat(request):
                 request_payload={'iter': iterations}, response_summary=str(e)[:200],
                 status='error', error_message=str(e)[:1000],
             )
-            return Response({'error': f'AI call failed: {e}'}, status=503)
+            # The exception text can carry provider internals; it is logged above.
+            return Response({'error': 'The AI service is unavailable right now. Please try again.'}, status=503)
 
         usage = getattr(response, 'usage', None)
         usage_in  += int(getattr(usage, 'input_tokens',  0) or 0)
         usage_out += int(getattr(usage, 'output_tokens', 0) or 0)
         request_id = getattr(response, 'id', '') or ''
-        stop_reason = getattr(response, 'stop_reason', '') or ''
         blocks = _normalise_blocks_to_dicts(getattr(response, 'content', []) or [])
 
-        # Cost record per-turn
-        per_turn_cost = cost_tracker.estimate_cost(
-            int(getattr(usage, 'input_tokens', 0) or 0),
-            int(getattr(usage, 'output_tokens', 0) or 0),
-            model_id,
-        )
+        # Cost record per-turn (record_cost prices the tokens itself)
         cost_tracker.record_cost(
             client=client, user=user, feature='chat',
             model=model_id,
@@ -371,16 +366,15 @@ def chat(request):
 
         if not tool_calls:
             # Final response — persist + return
-            assistant_msg = _persist_assistant_turn(conversation, blocks, model_id,
-                                                    (usage_in, usage_out),
-                                                    cost_tracker.estimate_cost(usage_in, usage_out, model_id))
+            _persist_assistant_turn(conversation, blocks, model_id,
+                                    (usage_in, usage_out),
+                                    cost_tracker.estimate_cost(usage_in, usage_out, model_id))
             final_blocks = blocks
             break
 
         # Need to execute tools. Persist this assistant turn (with tool_use blocks),
         # then run the tools, then loop with tool_results in the next user message.
-        assistant_msg = _persist_assistant_turn(conversation, blocks, model_id,
-                                                 (0, 0), Decimal('0'))
+        _persist_assistant_turn(conversation, blocks, model_id, (0, 0), Decimal('0'))
         final_blocks = blocks
 
         tool_result_blocks = []

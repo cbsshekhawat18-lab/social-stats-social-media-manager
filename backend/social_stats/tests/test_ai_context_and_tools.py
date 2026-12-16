@@ -84,12 +84,12 @@ class AIContextProviderTests(TestCase):
         renders. This is the defence-in-depth contract."""
         ctx = build_context(self.client_obj)
         # Force `_recent_metrics` to raise.
-        original = ctx._recent_metrics
         ctx._recent_metrics = lambda: (_ for _ in ()).throw(RuntimeError('boom'))
         # cache-bust by clearing
         ctx._cache.pop('recent_metrics', None)
         out = ctx.as_dict()
         self.assertIsNone(out['recent_metrics'])
+        self.assertIsInstance(ctx.as_prompt_fragment(), str)
 
     def test_as_dict_caches_per_instance(self):
         """Each bucket runs at most once per instance — verified by hijacking

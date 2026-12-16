@@ -57,7 +57,7 @@ const FEATURES = [
     eyebrow: 'Inbox',
     title: 'Every reply in one timeline.',
     body:
-      'Comments, DMs, mentions, reviews, and WhatsApp messages — all merged into one unified inbox with sentiment tagging and AI-suggested replies.',
+      'Comments, DMs, mentions, reviews, and WhatsApp and Telegram messages — all merged into one unified inbox with sentiment tagging and AI-suggested replies.',
     bullets: [
       'Cross-platform conversation threads',
       'Sentiment + intent tagging out of the box',

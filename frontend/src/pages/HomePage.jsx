@@ -321,7 +321,7 @@ const floatIconStyle = (bg, color) => ({
 // Customer-logo carousel intentionally omitted until we have real customers.
 // ─────────────────────────────────────────────────────────────────────────────
 function TrustStrip() {
-  const platforms = ['Facebook', 'Instagram', 'YouTube', 'LinkedIn', 'Google Business', 'WhatsApp Business'];
+  const platforms = ['Facebook', 'Instagram', 'YouTube', 'LinkedIn', 'Google Business', 'WhatsApp Business', 'Telegram'];
   return (
     <section style={{
       padding: '40px 24px 32px',

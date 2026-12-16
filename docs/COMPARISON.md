@@ -39,8 +39,8 @@ These are present in this codebase (see the linked docs):
 - Multi-platform **analytics dashboards** — Facebook, Instagram, YouTube,
   LinkedIn, Google Business
 - **Post composer + scheduling + content calendar** with agency approval flows
-- **Unified inbox** (DMs, comments, Google reviews) with AI reply suggestions
-- **Click-to-WhatsApp bot builder** (visual flow editor with AI nodes)
+- **Unified inbox** (DMs, comments, Google reviews, Telegram chats) with AI reply suggestions
+- **Click-to-WhatsApp bot builder** (visual flow editor with AI nodes), whose flows also run on a **Telegram bot**
 - **Agency marketplace** (two-sided directory)
 - **AI assistant** + brand-voice training, insights, forecasts (Anthropic Claude)
 - Multi-tenant **agency / end-user** account model with per-client workspaces

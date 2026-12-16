@@ -12,9 +12,9 @@ variable mentioned here.
 
 Social Stats is an **open-source social media management & marketing platform**
 for **agencies and in-house teams** who manage multiple brands across Facebook,
-Instagram, YouTube, LinkedIn, and Google Business — plus WhatsApp Business. It
+Instagram, YouTube, LinkedIn, and Google Business — plus WhatsApp Business and Telegram. It
 combines a post **scheduler + content calendar**, cross-platform **analytics
-dashboards**, a unified **inbox**, a **click-to-WhatsApp bot builder**, an
+dashboards**, a unified **inbox**, a **WhatsApp and Telegram bot builder**, an
 **agency marketplace**, and an **AI assistant** (powered by Anthropic Claude).
 It's **self-hostable** (Django + React) and MIT-licensed — a self-hosted
 alternative to tools like Hootsuite, Buffer, and Sprout Social. See
@@ -54,6 +54,16 @@ approved. See [GOING_LIVE.md](GOING_LIVE.md).
   Secret is saved (Meta Cloud API), a valid `X-Hub-Signature-256`. `404` means
   the key in the URL is wrong or the account is inactive. See
   [CONNECT_WHATSAPP.md](CONNECT_WHATSAPP.md).
+
+### Telegram bot doesn't answer
+
+- Open **Messaging → Telegram bot** and click **Test**. If the webhook isn't
+  registered, set `BACKEND_PUBLIC_URL` to your public **https** address and
+  click **Re-register webhook** (Telegram refuses http webhooks).
+- Check the Celery worker is running: updates are processed by a task.
+- Check a published flow's **Runs on** includes Telegram. The bot ignores group
+  chats, and stays silent for users who sent `/stop`.
+- More in [CONNECT_TELEGRAM.md](CONNECT_TELEGRAM.md#troubleshooting).
 
 ### Background tasks / scheduling / sync not running
 Celery needs Redis and **both** a worker and beat:

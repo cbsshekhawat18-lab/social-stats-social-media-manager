@@ -209,18 +209,20 @@ class WhatsAppContactSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'client',
             'phone', 'name', 'email', 'tags', 'custom_fields',
+            'channel', 'username',
             'opt_in_status', 'opt_in_source', 'opt_in_at',
             'last_message_at', 'last_inbound_at', 'within_24h_window',
             'created_at', 'updated_at',
         ]
-        read_only_fields = ['last_message_at', 'last_inbound_at', 'created_at', 'updated_at']
+        read_only_fields = ['channel', 'username', 'last_message_at', 'last_inbound_at',
+                            'created_at', 'updated_at']
 
 
 class WhatsAppContactSummarySerializer(serializers.ModelSerializer):
     """Compact representation for nesting inside messages/campaigns."""
     class Meta:
         model  = WhatsAppContact
-        fields = ['id', 'phone', 'name', 'opt_in_status']
+        fields = ['id', 'phone', 'name', 'opt_in_status', 'channel', 'username']
 
 
 # ── Contact List ──────────────────────────────────────────────────────────────
@@ -235,6 +237,12 @@ class WhatsAppContactListSerializer(serializers.ModelSerializer):
 
     def get_contact_count(self, obj):
         return obj.contacts.count()
+
+    def validate_contacts(self, contacts):
+        # Lists feed WhatsApp campaigns; Telegram contacts can't receive them.
+        if any(getattr(c, 'channel', 'whatsapp') != 'whatsapp' for c in contacts or []):
+            raise serializers.ValidationError('Only WhatsApp contacts can be added to a list.')
+        return contacts
 
 
 # ── Template ──────────────────────────────────────────────────────────────────

@@ -11,6 +11,7 @@ from .models import (
     Client, UserProfile, PlatformCredential, DailyMetric, SyncLog,
     ROISettings, ROIReport,
     CalendarPost, CalendarNote, PostingSchedule, SiteContent, LookupCollection, LookupItem,
+    TelegramBot, TelegramUpdateLog,
 )
 
 @admin.register(Client)
@@ -103,3 +104,22 @@ class LookupCollectionAdmin(admin.ModelAdmin):
     search_fields = ['key', 'title']
     list_filter = ['is_public']
     inlines = [LookupItemInline]
+
+
+# ── Telegram ──────────────────────────────────────────────────────────────────
+# The token and the webhook secret are never shown or editable here.
+@admin.register(TelegramBot)
+class TelegramBotAdmin(admin.ModelAdmin):
+    list_display = ['client', 'bot_username', 'is_active', 'webhook_set_at', 'updated_at']
+    list_filter = ['is_active']
+    search_fields = ['bot_username', 'client__company']
+    exclude = ['token_encrypted', 'webhook_secret']
+    readonly_fields = ['bot_id', 'bot_username', 'bot_name', 'webhook_key', 'webhook_set_at',
+                       'last_error', 'created_at', 'updated_at']
+
+
+@admin.register(TelegramUpdateLog)
+class TelegramUpdateLogAdmin(admin.ModelAdmin):
+    list_display = ['bot', 'update_id', 'processed', 'created_at']
+    list_filter = ['processed']
+    readonly_fields = ['bot', 'update_id', 'payload', 'processed', 'error', 'created_at']

@@ -159,6 +159,9 @@ messages that hit the webhook are routed into the bot engine; lead-capture nodes
 push contacts to the CRM. Click-to-WhatsApp ad campaigns land users into the same
 flows. See the [User Guide](USER_GUIDE.md#whatsapp-bot-builder) for building a flow.
 
+The same flows can also answer on a **Telegram bot**; when publishing, **Runs
+on** picks WhatsApp, Telegram or both. See [Connect Telegram](CONNECT_TELEGRAM.md).
+
 ### What you need running
 
 Bots depend on the **Celery worker and beat**, not just the web process:

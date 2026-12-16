@@ -16,6 +16,10 @@ Priority order (highest first):
     4. Keyword (exact / contains / regex) on the text body
     5. First message ever from this contact
 
+A flow can be limited to some channels with `trigger_config.channels`
+(['whatsapp'], ['telegram'], …); empty or missing means every channel. The
+payload's channel is `payload['_channel']` ('whatsapp' when absent).
+
 Returns (flow, trigger_metadata) or (None, {}).
 """
 from __future__ import annotations
@@ -30,6 +34,24 @@ def _text(payload: dict) -> str:
     return text
 
 
+def channel_of(payload: dict) -> str:
+    return str((payload or {}).get('_channel') or 'whatsapp')
+
+
+def runs_on(flow: BotFlow, channel: str) -> bool:
+    """Does `flow` run on `channel`? No channels configured → every channel."""
+    channels = (flow.trigger_config or {}).get('channels') or []
+    if not isinstance(channels, (list, tuple)):
+        channels = [channels]
+    return not channels or channel in channels
+
+
+def _flows(client_id: int, trigger_type: str, payload: dict):
+    channel = channel_of(payload)
+    qs = BotFlow.objects.filter(client_id=client_id, is_active=True, trigger_type=trigger_type)
+    return [f for f in qs if runs_on(f, channel)]
+
+
 def _try_ctwa(client_id: int, payload: dict) -> tuple[BotFlow | None, dict]:
     referral = payload.get('referral') or {}
     if not referral or referral.get('source_type') != 'ad':
@@ -37,9 +59,7 @@ def _try_ctwa(client_id: int, payload: dict) -> tuple[BotFlow | None, dict]:
     ad_id = referral.get('source_id') or ''
     if not ad_id:
         return (None, {})
-    flows = BotFlow.objects.filter(
-        client_id=client_id, is_active=True, trigger_type='ctwa_ad',
-    )
+    flows = _flows(client_id, 'ctwa_ad', payload)
     for flow in flows:
         cfg = flow.trigger_config or {}
         if ad_id in (cfg.get('ad_ids') or []):
@@ -72,9 +92,7 @@ def _try_referral_link(client_id: int, payload: dict) -> tuple[BotFlow | None, d
     code = referral.get('source_id') or referral.get('referral_code') or ''
     if not code:
         return (None, {})
-    flows = BotFlow.objects.filter(
-        client_id=client_id, is_active=True, trigger_type='referral_link',
-    )
+    flows = _flows(client_id, 'referral_link', payload)
     for flow in flows:
         codes = (flow.trigger_config or {}).get('referral_codes') or []
         if code in codes:
@@ -88,9 +106,7 @@ def _try_button(client_id: int, payload: dict) -> tuple[BotFlow | None, dict]:
                 or (interactive.get('list_reply') or {}).get('id')
     if not button_id:
         return (None, {})
-    flows = BotFlow.objects.filter(
-        client_id=client_id, is_active=True, trigger_type='button_reply',
-    )
+    flows = _flows(client_id, 'button_reply', payload)
     for flow in flows:
         payloads = (flow.trigger_config or {}).get('button_payloads') or []
         if button_id in payloads:
@@ -102,9 +118,7 @@ def _try_keyword(client_id: int, payload: dict) -> tuple[BotFlow | None, dict]:
     text = _text(payload)
     if not text:
         return (None, {})
-    flows = BotFlow.objects.filter(
-        client_id=client_id, is_active=True, trigger_type='keyword',
-    )
+    flows = _flows(client_id, 'keyword', payload)
     for flow in flows:
         cfg = flow.trigger_config or {}
         keywords = cfg.get('keywords') or []
@@ -131,7 +145,7 @@ def _try_keyword(client_id: int, payload: dict) -> tuple[BotFlow | None, dict]:
     return (None, {})
 
 
-def _try_first_message(client_id: int, contact_id: int) -> tuple[BotFlow | None, dict]:
+def _try_first_message(client_id: int, contact_id: int, payload: dict) -> tuple[BotFlow | None, dict]:
     # A conversation that only recorded an out-of-hours notice doesn't count:
     # the contact still gets the first-message flow when the business is open.
     is_first = not BotConversation.objects.filter(
@@ -139,9 +153,7 @@ def _try_first_message(client_id: int, contact_id: int) -> tuple[BotFlow | None,
     ).exclude(trigger_metadata__has_key='out_of_hours').exists()   # has_key: a missing key must not exclude the row
     if not is_first:
         return (None, {})
-    flow = BotFlow.objects.filter(
-        client_id=client_id, is_active=True, trigger_type='first_message',
-    ).first()
+    flow = next(iter(_flows(client_id, 'first_message', payload)), None)
     if flow:
         return (flow, {'reason': 'first_message_ever'})
     return (None, {})
@@ -177,7 +189,7 @@ def match_trigger(client_id: int, contact_id: int, payload: dict) -> tuple[BotFl
     if flow:
         return (flow, 'keyword', meta)
 
-    flow, meta = _try_first_message(client_id, contact_id)
+    flow, meta = _try_first_message(client_id, contact_id, payload)
     if flow:
         return (flow, 'first_message', meta)
 

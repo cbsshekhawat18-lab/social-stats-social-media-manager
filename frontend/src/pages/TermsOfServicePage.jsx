@@ -115,7 +115,7 @@ export default function TermsOfServicePage() {
           body: (
             <>
               <p>
-                Social Stats connects to third-party platforms (Facebook, Instagram, YouTube, Google, LinkedIn, X, WhatsApp).
+                Social Stats connects to third-party platforms (Facebook, Instagram, YouTube, Google, LinkedIn, X, WhatsApp, Telegram).
                 Your use of those platforms via Social Stats is also subject to their terms. We are not responsible for:
               </p>
               <ul>

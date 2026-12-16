@@ -1,6 +1,6 @@
 ---
 title: "Configuration Reference — Every Environment Variable"
-description: "Every environment variable Social Stats reads: database, Redis/Celery, OAuth apps for Facebook, Instagram, YouTube, LinkedIn and Google Business, WhatsApp, email, AI models, and security settings."
+description: "Every environment variable Social Stats reads: database, Redis/Celery, OAuth apps for Facebook, Instagram, YouTube, LinkedIn and Google Business, WhatsApp, Telegram, email, AI models, and security settings."
 ---
 
 # Configuration Reference
@@ -126,7 +126,17 @@ entered there, not here. See [CONNECT_WHATSAPP.md](CONNECT_WHATSAPP.md).
 | `WHATSAPP_ENCRYPTION_KEY` | For WhatsApp | empty | Fernet key encrypting every workspace's WhatsApp API key and App Secret at rest. Generate like `FIELD_ENCRYPTION_KEYS`. |
 | `WHATSAPP_WEBHOOK_SECRET` | **Yes (prod)** unless `ALLOW_UNSIGNED_WEBHOOKS=True` | empty | Random 32+ char string. Verifies calls to the shared `/api/whatsapp/webhook/` URL (sent as `X-Webhook-Secret` header, or matched as `hub.verify_token` on the GET handshake). Per-workspace webhook URLs use each account's own verify token / App Secret instead. |
 | `WHATSAPP_RATE_LIMIT_PER_SEC` | No | `20` | Outbound WhatsApp send rate cap. |
-| `BACKEND_PUBLIC_URL` | Recommended | empty | Public address of the API (e.g. `https://api.example.com`). Used to show each workspace its WhatsApp webhook URL; if empty, the address of the current request is used. |
+| `BACKEND_PUBLIC_URL` | Recommended (required for Telegram) | empty | Public address of the API (e.g. `https://api.example.com`). Used to show each workspace its WhatsApp webhook URL; if empty, the address of the current request is used. Telegram webhooks are only registered when it is **https**. |
+
+## Telegram
+
+Each workspace connects its own bot token in **Messaging → Telegram bot**; the
+token is stored encrypted with the same key as WhatsApp credentials. See
+[CONNECT_TELEGRAM.md](CONNECT_TELEGRAM.md).
+
+| Variable | Required | Default | What it does |
+|---|---|---|---|
+| `TELEGRAM_API_BASE_URL` | No | `https://api.telegram.org` | Bot API address. Change it only for a self-hosted [Bot API server](https://github.com/tdlib/telegram-bot-api). |
 
 ## Webhook signing
 

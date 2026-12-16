@@ -103,6 +103,11 @@ class WhatsAppContactViewSet(TenantScopedMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         qs = super().get_queryset()
         params = self.request.query_params
+        # WhatsApp screens list WhatsApp contacts; ?channel=telegram or
+        # ?channel=all for the others.
+        channel = params.get('channel') or 'whatsapp'
+        if channel != 'all':
+            qs = qs.filter(channel=channel)
         if params.get('opt_in_status'):
             qs = qs.filter(opt_in_status=params['opt_in_status'])
         if params.get('search'):
@@ -197,7 +202,7 @@ class WhatsAppContactViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         except WhatsAppContactList.DoesNotExist:
             return Response({'error': 'list not found'}, status=404)
         # Only this list's workspace: agency users can see several workspaces.
-        contacts = self.get_queryset().filter(id__in=ids, client_id=target.client_id)
+        contacts = self.get_queryset().filter(id__in=ids, client_id=target.client_id, channel='whatsapp')
         new = list(contacts.exclude(lists=target))
         target.contacts.add(*new)
         return Response({'added': len(new)})
@@ -225,7 +230,8 @@ class WhatsAppContactListViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         target = self.get_object()
         ids = request.data.get('ids') or []
         already = set(target.contacts.values_list('id', flat=True))
-        new = [c for c in WhatsAppContact.objects.filter(id__in=ids, client_id=target.client_id)
+        new = [c for c in WhatsAppContact.objects.filter(id__in=ids, client_id=target.client_id,
+                                                         channel='whatsapp')
                if c.id not in already]
         target.contacts.add(*new)
         return Response({'added': len(new)})          # newly added, not the ids sent
@@ -322,7 +328,7 @@ class WhatsAppCampaignViewSet(TenantScopedMixin, viewsets.ModelViewSet):
             return Response({'error': f'Cannot launch a {campaign.status} campaign'}, status=400)
         if campaign.template.status != 'approved':
             return Response({'error': 'Template is not approved'}, status=400)
-        opted_in = campaign.contact_list.contacts.filter(opt_in_status='opted_in').count()
+        opted_in = campaign.contact_list.contacts.filter(opt_in_status='opted_in', channel='whatsapp').count()
         if opted_in == 0:
             return Response({'error': 'No opted-in contacts in this list'}, status=400)
 
@@ -555,7 +561,7 @@ class WhatsAppInboxView(APIView):
     """One conversation per contact: last message, unread count, 24h window flag."""
     def get(self, request):
         client_id = _resolve_client_id_for_view(request)
-        contact_qs = WhatsAppContact.objects.all()
+        contact_qs = WhatsAppContact.objects.filter(channel='whatsapp')   # Telegram lives in the unified inbox
         if client_id:
             contact_qs = contact_qs.filter(client_id=client_id)
         elif not _is_superadmin(request):
@@ -639,8 +645,8 @@ class WhatsAppInboxThreadView(APIView):
 
         client_id = _resolve_client_id_for_view(request)
         try:
-            contact = WhatsAppContact.objects.get(id=contact_id)
-        except WhatsAppContact.DoesNotExist:
+            contact = WhatsAppContact.objects.get(id=contact_id, channel='whatsapp')
+        except (WhatsAppContact.DoesNotExist, ValueError):
             return Response({'error': 'contact not found'}, status=404)
 
         # Tenant guard
@@ -675,8 +681,8 @@ class WhatsAppSendDirectView(APIView):
             return Response({'error': 'contact_id is required'}, status=400)
 
         try:
-            contact = WhatsAppContact.objects.get(id=contact_id)
-        except WhatsAppContact.DoesNotExist:
+            contact = WhatsAppContact.objects.get(id=contact_id, channel='whatsapp')
+        except (WhatsAppContact.DoesNotExist, ValueError):
             return Response({'error': 'contact not found'}, status=404)
 
         client_id = _resolve_client_id_for_view(request)

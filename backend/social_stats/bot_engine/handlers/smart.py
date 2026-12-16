@@ -68,7 +68,7 @@ def handle_human_handoff(executor, node):
             from ...notification_dispatcher import dispatch as dispatch_notification
             from django.conf import settings
             frontend = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')
-            contact_label = executor.contact.name or executor.contact.phone
+            contact_label = executor.contact.display_label
             dispatch_notification(
                 assignee,
                 event_type='bot_handoff',

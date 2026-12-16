@@ -28,7 +28,7 @@ and an AI assistant. Django + React, MIT.
 
 <div class="ss-stats" markdown>
 <div><b>400</b><span>backend tests, all passing</span></div>
-<div><b>5</b><span>publishing platforms, plus WhatsApp</span></div>
+<div><b>5</b><span>publishing platforms, plus WhatsApp and Telegram</span></div>
 <div><b>93</b><span>data models</span></div>
 <div><b>388</b><span>API endpoints</span></div>
 <div><b>MIT</b><span>free to self-host</span></div>
@@ -77,14 +77,15 @@ runs the 400 tests.
 
     [Features](features.md#engage)
 
--   **WhatsApp**
+-   **WhatsApp & Telegram**
 
     ---
 
     Campaigns, templates and click-to-WhatsApp bot flows with conditional
-    branches, AI nodes and a human hand-off queue.
+    branches, AI nodes and a human hand-off queue. The same flows run on a
+    Telegram bot.
 
-    [Connect WhatsApp](CONNECT_WHATSAPP.md)
+    [Connect WhatsApp](CONNECT_WHATSAPP.md) · [Connect Telegram](CONNECT_TELEGRAM.md)
 
 -   **Agencies**
 

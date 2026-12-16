@@ -197,6 +197,16 @@ class ConversationViewSet(TenantScopedMixin, viewsets.ReadOnlyModelViewSet):
             if verdict == 'approval_required':
                 return approval_pending_response(ctx['approval'])
 
+        if conv.platform == 'telegram':
+            sent = _reply_on_telegram(conv, text)
+            if isinstance(sent, Response):
+                return sent
+            result = sent
+            last_inbound = (Message.objects
+                            .filter(conversation=conv, direction='inbound')
+                            .order_by('-created_at').first())
+            return self._persist_reply(request, conv, text, result, last_inbound)
+
         # Resolve credentials + the originating message we're replying to.
         cred = PlatformCredential.objects.filter(
             client_id=conv.client_id, platform=conv.platform, is_active=True,
@@ -234,6 +244,9 @@ class ConversationViewSet(TenantScopedMixin, viewsets.ReadOnlyModelViewSet):
         except PublishError as e:
             return Response({'detail': str(e), 'code': e.code or 'publish_error'}, status=400)
 
+        return self._persist_reply(request, conv, text, result, last_inbound)
+
+    def _persist_reply(self, request, conv, text, result, last_inbound):
         # Persist outbound message
         msg = Message.objects.create(
             conversation=conv,
@@ -263,6 +276,32 @@ class ConversationViewSet(TenantScopedMixin, viewsets.ReadOnlyModelViewSet):
             is_reversible=False,
         )
         return Response(MessageSerializer(msg).data, status=201)
+
+
+def _reply_on_telegram(conv, text):
+    """Send an inbox reply through the workspace's Telegram bot. Returns an
+    object with `platform_post_id`, or a Response describing the problem."""
+    from types import SimpleNamespace
+
+    from .models import TelegramBot, WhatsAppContact
+    from .telegram_service import TelegramClient, TelegramError, TelegramForbiddenError
+
+    bot = TelegramBot.objects.filter(client_id=conv.client_id, is_active=True).first()
+    if not bot:
+        return Response({'detail': 'No Telegram bot is connected to this workspace.'}, status=400)
+    contact = WhatsAppContact.objects.filter(client_id=conv.client_id,
+                                             phone=f'tg:{conv.platform_thread_id}').first()
+    if contact and contact.opt_in_status == 'opted_out':
+        return Response({'detail': 'This person sent /stop and has opted out of messages.',
+                         'code': 'opted_out'}, status=403)
+    try:
+        sent = TelegramClient(bot.token).send_message(conv.platform_thread_id, text)
+    except TelegramForbiddenError:
+        return Response({'detail': 'Telegram refused: the person has blocked the bot.',
+                         'code': 'blocked'}, status=400)
+    except TelegramError as e:
+        return Response({'detail': str(e), 'code': 'telegram_error'}, status=400)
+    return SimpleNamespace(platform_post_id=str((sent or {}).get('message_id') or ''))
 
 
 # ── Messages (read-only nested view) ─────────────────────────────────────────

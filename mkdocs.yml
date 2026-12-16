@@ -85,6 +85,7 @@ nav:
       - Configuration: CONFIGURATION.md
       - Connect social accounts: CONNECT_ACCOUNTS.md
       - Connect WhatsApp: CONNECT_WHATSAPP.md
+      - Connect Telegram: CONNECT_TELEGRAM.md
       - Going live: GOING_LIVE.md
   - User guide: USER_GUIDE.md
   - FAQ: faq.md

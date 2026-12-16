@@ -75,6 +75,13 @@ These are the scopes Social Stats requests in code — apply for exactly these:
    - (Provisioning is done with the provider each workspace connects — Meta directly,
      Pinbot, or another Cloud API compatible provider.)
 
+## Telegram
+
+No review or approval is needed. Each workspace creates its bot with
+[@BotFather](https://t.me/BotFather). The server needs `BACKEND_PUBLIC_URL` on
+**https** (Telegram refuses http webhooks) and a running Celery worker. See
+[CONNECT_TELEGRAM.md](CONNECT_TELEGRAM.md).
+
 ---
 
 ## Production environment checklist
@@ -127,6 +134,7 @@ The check is skipped under `manage.py test`. For local development set
 - [ ] `ANTHROPIC_API_KEY` set (if using AI)
 - [ ] WhatsApp: `WHATSAPP_ENCRYPTION_KEY`, `WHATSAPP_WEBHOOK_SECRET` and
       `BACKEND_PUBLIC_URL` set; each workspace's webhook URL registered with its provider
+- [ ] Telegram: `BACKEND_PUBLIC_URL` is **https**; each connected bot shows "Webhook registered"
 - [ ] Redis reachable; Celery **worker** + **beat** running
 - [ ] **Flip `OAUTH_APPS_APPROVED=True`** only after Meta/Google/LinkedIn approve
       your apps

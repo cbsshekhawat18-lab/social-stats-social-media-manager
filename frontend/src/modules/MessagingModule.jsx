@@ -18,6 +18,7 @@ const CampaignsPage        = lazy(() => import('../pages/WhatsAppCampaignsPage')
 const TemplatesPage        = lazy(() => import('../pages/WhatsAppTemplatesPage'));
 const ContactsPage         = lazy(() => import('../pages/WhatsAppContactsPage'));
 const MessagingAccountPage = lazy(() => import('../pages/WhatsAppSettingsPage'));
+const TelegramSettingsPage = lazy(() => import('../pages/TelegramSettingsPage'));
 
 const ListsPage            = lazy(() => import('../pages/messaging/ListsPage'));
 const CampaignDetailPage   = lazy(() => import('../pages/messaging/CampaignDetailPage'));
@@ -42,6 +43,7 @@ export default function MessagingModule() {
         <Route path="contacts"      element={<ContactsPage />} />
         <Route path="lists"         element={<ListsPage />} />
         <Route path="account"       element={<MessagingAccountPage />} />
+        <Route path="telegram"      element={<TelegramSettingsPage />} />
         <Route path="*"             element={<Navigate to="" replace />} />
       </Routes>
     </Suspense>

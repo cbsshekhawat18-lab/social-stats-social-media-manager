@@ -785,6 +785,15 @@ export const whatsappAPI = {
   },
 };
 
+// ── Telegram bot (one per workspace; the token is never sent back) ──
+export const telegramAPI = {
+  get:            ()      => api.get('/telegram/bot/'),
+  connect:        (token) => api.post('/telegram/bot/', { token }),
+  disconnect:     ()      => api.delete('/telegram/bot/'),
+  test:           ()      => api.post('/telegram/bot/test/'),
+  refreshWebhook: ()      => api.post('/telegram/bot/refresh_webhook/'),
+};
+
 // ── — security + privacy (Settings UI) ─────────────────────────
 export const sessionsAPI = {
   list:      ()        => api.get  ('/auth/sessions/'),

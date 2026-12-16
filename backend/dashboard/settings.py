@@ -347,6 +347,7 @@ CELERY_IMPORTS = (
     'social_stats.bot_engine.tasks',            # abandonment sweep, ask-node timeouts
     'social_stats.bot_engine.handlers.timed',   # wait_delay resume
     'social_stats.bot_webhook_tasks',           # webhook / CRM push delivery
+    'social_stats.telegram_tasks',              # Telegram update processing
 )
 
 from celery.schedules import crontab
@@ -494,6 +495,9 @@ PINBOT_BASE_URL              = os.environ.get('PINBOT_BASE_URL', 'https://partne
 WHATSAPP_ENCRYPTION_KEY      = os.environ.get('WHATSAPP_ENCRYPTION_KEY', '')
 WHATSAPP_WEBHOOK_SECRET      = os.environ.get('WHATSAPP_WEBHOOK_SECRET', '')
 WHATSAPP_RATE_LIMIT_PER_SEC  = int(os.environ.get('WHATSAPP_RATE_LIMIT_PER_SEC', '20'))
+
+# Telegram Bot API. Change only for a self-hosted Bot API server.
+TELEGRAM_API_BASE_URL        = os.environ.get('TELEGRAM_API_BASE_URL', 'https://api.telegram.org').strip().rstrip('/')
 
 # Deployments that don't use Meta / WhatsApp webhooks can boot without their
 # secrets. This does NOT make those endpoints accept unsigned requests: with

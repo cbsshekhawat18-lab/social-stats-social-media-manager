@@ -22,7 +22,7 @@ Yes. Social Stats is free and open source under the MIT license, for individuals
 
 ## Which platforms does Social Stats support?
 
-It publishes to and syncs daily analytics from Facebook, Instagram, YouTube, LinkedIn and Google Business Profile. WhatsApp Business adds an inbox, campaigns, templates and click-to-WhatsApp bot flows.
+It publishes to and syncs daily analytics from Facebook, Instagram, YouTube, LinkedIn and Google Business Profile. WhatsApp Business adds an inbox, campaigns, templates and click-to-WhatsApp bot flows, and the same bot flows can run on a Telegram bot.
 
 ## How do I try Social Stats?
 

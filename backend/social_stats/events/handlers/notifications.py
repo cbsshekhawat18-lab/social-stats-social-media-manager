@@ -299,7 +299,7 @@ def notify_human_handoff(event):
     except BotConversation.DoesNotExist:
         return
 
-    contact = conv.contact.phone if conv.contact_id else 'unknown contact'
+    contact = conv.contact.display_label if conv.contact_id else 'unknown contact'
     reason = event.payload.get('reason', '')
 
     for user in _runners_of_workspace(event.client):

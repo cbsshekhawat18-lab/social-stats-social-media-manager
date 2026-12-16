@@ -102,6 +102,7 @@ export default function PrivacyPolicyPage() {
                 <li><strong>SendGrid</strong> — transactional email.</li>
                 <li><strong>Sentry</strong> — error monitoring (PII scrubbed).</li>
                 <li><strong>Your WhatsApp provider</strong> — Meta's WhatsApp Cloud API, Pinbot.ai or another provider, whichever you connect. WhatsApp messages are sent only through the provider you chose.</li>
+                <li><strong>Telegram</strong> — only if you connect a Telegram bot; bot messages and replies are sent through the Telegram Bot API.</li>
                 <li><strong>Meta / Google / LinkedIn / X</strong> — only when you connect those accounts; we send the minimum data each platform requires for the action you requested.</li>
               </ul>
               <p>A complete, current list lives at <a href="/security#subprocessors">/security#subprocessors</a>.</p>

@@ -1566,9 +1566,22 @@ class WhatsAppAccount(models.Model):
         self.save(update_fields=['webhook_verify_token', 'updated_at'])
 
 
+CONTACT_CHANNEL_CHOICES = [
+    ('whatsapp', 'WhatsApp'),
+    ('telegram', 'Telegram'),
+]
+
+
 class WhatsAppContact(models.Model):
+    """A person the bot talks to. Despite the name it holds every messaging
+    channel: a Telegram contact has channel='telegram' and phone 'tg:<chat_id>'
+    (unique per workspace like a phone number); use `real_phone` wherever an
+    actual phone number is needed."""
     client          = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='whatsapp_contacts')
-    phone           = models.CharField(max_length=20, db_index=True)
+    phone           = models.CharField(max_length=40, db_index=True)
+    channel         = models.CharField(max_length=20, choices=CONTACT_CHANNEL_CHOICES, default='whatsapp')
+    external_id     = models.CharField(max_length=64, blank=True)   # Telegram chat id
+    username        = models.CharField(max_length=64, blank=True)   # Telegram @username (without @)
     name            = models.CharField(max_length=200, blank=True)
     email           = models.EmailField(blank=True)
     tags            = models.JSONField(default=list, blank=True)
@@ -1589,14 +1602,42 @@ class WhatsAppContact(models.Model):
         ordering = ['-updated_at']
         indexes = [
             models.Index(fields=['client', 'opt_in_status']),
+            models.Index(fields=['client', 'channel']),
         ]
 
     def __str__(self):
         return f"{self.name or self.phone} ({self.client.company})"
 
     @property
+    def is_telegram(self) -> bool:
+        return self.channel == 'telegram'
+
+    @property
+    def real_phone(self) -> str:
+        """The phone number, or '' for channels that don't have one (Telegram)."""
+        return '' if self.is_telegram else (self.phone or '')
+
+    @property
+    def chat_id(self) -> str:
+        """Telegram chat id ('' for other channels)."""
+        if not self.is_telegram:
+            return ''
+        return self.external_id or (self.phone or '').removeprefix('tg:')
+
+    @property
+    def display_label(self) -> str:
+        if self.name:
+            return self.name
+        if self.is_telegram:
+            return f'@{self.username}' if self.username else f'Telegram {self.chat_id}'
+        return self.phone
+
+    @property
     def within_24h_window(self):
-        """True if a free-form (non-template) message can be sent right now."""
+        """True if a free-form (non-template) message can be sent right now.
+        Telegram has no such window."""
+        if self.is_telegram:
+            return True
         if not self.last_inbound_at:
             return False
         return (timezone.now() - self.last_inbound_at) < timedelta(hours=24)
@@ -1991,10 +2032,14 @@ class QueuedItem(models.Model):
 
 
 # ── Inbox & Engagement ────────────────────────────────────────────────────────
+# The inbox also holds messaging channels that aren't publishing platforms.
+INBOX_PLATFORM_CHOICES = PLATFORM_CHOICES + [('telegram', 'Telegram')]
+
+
 class Conversation(models.Model):
     """A thread on any platform — DM, comment thread, mention, or review."""
     client              = models.ForeignKey(Client, on_delete=models.CASCADE, related_name='conversations')
-    platform            = models.CharField(max_length=30, choices=PLATFORM_CHOICES)
+    platform            = models.CharField(max_length=30, choices=INBOX_PLATFORM_CHOICES)
     platform_thread_id  = models.CharField(max_length=300, db_index=True)
     type                = models.CharField(max_length=20, choices=CONVERSATION_TYPE_CHOICES, default='comment')
     contact_name        = models.CharField(max_length=200, blank=True)
@@ -2564,3 +2609,64 @@ from .security.platform_compliance import PlatformDataDeletionRequest  # noqa: E
 # ── central event bus ──────────────────────────────────
 from .events.models import EventLog  # noqa: E402,F401
 
+
+
+# ── Telegram ──────────────────────────────────────────────────────────────────
+class TelegramBot(models.Model):
+    """A workspace's Telegram bot (one per workspace).
+
+    The token is stored encrypted like WhatsApp credentials and is never
+    returned by the API. Telegram delivers updates to
+    /api/telegram/webhook/<webhook_key>/ with `webhook_secret` in the
+    X-Telegram-Bot-Api-Secret-Token header.
+    """
+    client          = models.OneToOneField(Client, on_delete=models.CASCADE, related_name='telegram_bot')
+    token_encrypted = models.BinaryField(blank=True, null=True)
+    bot_id          = models.BigIntegerField(null=True, blank=True, unique=True)
+    bot_username    = models.CharField(max_length=64, blank=True)
+    bot_name        = models.CharField(max_length=200, blank=True)
+    webhook_key     = models.CharField(max_length=64, unique=True, default=_new_webhook_key)
+    webhook_secret  = models.CharField(max_length=64, default=_new_webhook_token)
+    webhook_set_at  = models.DateTimeField(null=True, blank=True)
+    last_error      = models.TextField(blank=True)
+    is_active       = models.BooleanField(default=True)
+    created_at      = models.DateTimeField(auto_now_add=True)
+    updated_at      = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+
+    def __str__(self):
+        return f"@{self.bot_username or '?'} ({self.client.company})"
+
+    @property
+    def token(self):
+        return _decrypt_wa_secret(self.token_encrypted)
+
+    @token.setter
+    def token(self, value):
+        self.token_encrypted = _encrypt_wa_secret(value) if value else b''
+
+    @property
+    def link(self) -> str:
+        return f'https://t.me/{self.bot_username}' if self.bot_username else ''
+
+
+class TelegramUpdateLog(models.Model):
+    """Every update Telegram delivered. (bot, update_id) is unique, so a
+    redelivered update is recognised and not processed twice."""
+    bot        = models.ForeignKey(TelegramBot, on_delete=models.CASCADE, related_name='updates')
+    update_id  = models.BigIntegerField()
+    payload    = models.JSONField(default=dict, blank=True)
+    processed  = models.BooleanField(default=False)
+    error      = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['bot', 'update_id'], name='uniq_telegram_update_per_bot'),
+        ]
+
+    def __str__(self):
+        return f"update {self.update_id} for bot {self.bot_id}"

@@ -16,7 +16,7 @@ and the keys.
 
 > **Status:** early-stage. It runs end to end (auth, OAuth onboarding,
 > analytics, composer, AI features, the WhatsApp and Telegram bot builder,
-> marketplace) and its 390+ backend tests pass, but it has no launch partners yet:
+> marketplace) and its 640+ backend tests pass, but it has no launch partners yet:
 > expect rough edges, and please report them.
 
 ---
@@ -86,7 +86,7 @@ Full guides live on the **[docs site](https://cbsshekhawat18-lab.github.io/socia
 ## Features
 
 Social Stats leads with the three capabilities its test suite covers best
-(`python manage.py test social_stats`: 390+ tests, all passing on Python 3.12).
+(`python manage.py test social_stats`: 640+ tests, all passing on Python 3.12).
 
 ### 📅 Publishing to five platforms — 59 tests
 - Publishers for Facebook, Instagram, YouTube, LinkedIn and Google Business behind one

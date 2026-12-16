@@ -258,6 +258,16 @@ ad click → conversation → lead → converted with **cost per lead** (spend i
 synced from Meta on the campaign page).
 
 
+## Known limitations
+
+- **The Messaging pages act on your own workspace.** The app doesn't yet send a
+  selected client workspace to the WhatsApp (and Telegram) pages. Admins, staff
+  and agency users who manage other workspaces should set up WhatsApp while
+  signed in as a member of that workspace. Through the API, admins and staff can
+  pass `?client_id=<id>`; for agency users the WhatsApp dashboard, inbox and
+  direct-send endpoints don't accept it yet and show the agency's own
+  workspace. Contributions welcome.
+
 ## Going live
 
 WhatsApp Business has its own approvals — display-name approval, message-template

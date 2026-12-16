@@ -68,6 +68,12 @@ to find something scoped for a first contribution.
   hooks, TanStack Query for data fetching, Zustand for local state). Use the
   existing `ui/` primitives rather than introducing new component libraries.
 - Keep claims in docs and marketing copy truthful to what the code actually does.
+- **Never commit real credentials.** This repo is public: API keys, bot tokens,
+  Meta IDs and secrets go in your gitignored `backend/.env` or are entered in
+  the app. Tests use obviously fake values (e.g.
+  `123456789:TEST_fake_token_for_unit_tests_only_x`) and mock the external API.
+  If a real key was ever pushed, revoke it with the provider — deleting the
+  commit isn't enough.
 
 ## Updating the demo GIF and screenshot
 

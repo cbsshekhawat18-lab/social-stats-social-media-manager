@@ -55,6 +55,13 @@ approved. See [GOING_LIVE.md](GOING_LIVE.md).
   the key in the URL is wrong or the account is inactive. See
   [CONNECT_WHATSAPP.md](CONNECT_WHATSAPP.md).
 
+### Messaging pages say "No workspace selected" or show nothing
+
+The WhatsApp and Telegram pages act on the signed-in user's own workspace.
+Admins, staff and agency users who manage other workspaces see nothing there
+(or "No workspace selected"). Sign in as a member of the workspace you want to
+set up. See *Known limitations* in [CONNECT_WHATSAPP.md](CONNECT_WHATSAPP.md#known-limitations).
+
 ### Telegram bot doesn't answer
 
 - Open **Messaging → Telegram bot** and click **Test**. If the webhook isn't

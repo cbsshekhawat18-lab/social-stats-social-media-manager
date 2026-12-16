@@ -14,7 +14,7 @@ before you start.
 ## Run the tests
 
 ```bash
-# backend: 400 tests
+# backend: 640+ tests
 cd backend && python manage.py test social_stats
 
 # frontend: Jest + React Testing Library
@@ -28,7 +28,7 @@ Both suites should stay green.
 - **New platform integrations**, for any of the major social or messaging APIs.
 - **Translations** for the marketing pages.
 - **Accessibility** improvements.
-- **Tests for the React app.** It has 39 test cases in 8 files against 400 on the
+- **Tests for the React app.** It has 73 test cases in 14 files against 640+ on the
   backend, so new frontend tests are especially welcome.
 
 ## Report a problem

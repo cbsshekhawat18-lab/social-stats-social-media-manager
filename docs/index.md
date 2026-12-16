@@ -133,7 +133,7 @@ with or without Docker.
 
 ## Where it stands
 
-Social Stats is early-stage. It runs end to end and its 400 backend tests pass,
+Social Stats is early-stage. It runs end to end and its 640+ backend tests pass,
 but it has no launch partners yet, so expect rough edges and please
 [report them](https://github.com/cbsshekhawat18-lab/social-stats-social-media-manager/issues).
 Connecting real accounts needs your own platform developer apps and, for

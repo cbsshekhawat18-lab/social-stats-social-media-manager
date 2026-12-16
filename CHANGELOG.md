@@ -30,7 +30,15 @@ builder: engine fixes, flow versions, validation, AI nodes and analytics. See
   `/api/telegram/bot/test/`, `/api/telegram/bot/refresh_webhook/`,
   `/api/telegram/webhook/<key>/`. New setting `TELEGRAM_API_BASE_URL`.
 - **Upgrading:** run `migrate` (0071). Existing contacts become channel
-  `whatsapp`. Set `BACKEND_PUBLIC_URL` to an https address to use Telegram.
+  `whatsapp`. To use Telegram, set `BACKEND_PUBLIC_URL` to an **https**
+  address (Telegram refuses http webhooks) and keep the Celery worker
+  running; tokens are encrypted with the key that protects WhatsApp keys.
+- **Known limitations:** users must message the bot first (no Telegram
+  campaigns); Telegram doesn't share phone numbers; incoming photos and files
+  aren't downloaded; outgoing media must be public URLs; private chats only.
+  The WhatsApp and Telegram pages act on the signed-in user's own workspace,
+  so admins, staff and agency users can't pick a client workspace there yet.
+  See `docs/CONNECT_TELEGRAM.md#known-limitations`.
 
 ### Fixes
 

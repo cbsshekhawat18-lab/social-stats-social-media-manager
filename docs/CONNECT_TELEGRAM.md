@@ -102,6 +102,30 @@ Every message from the user and every bot reply is copied to the unified
 and the `message.received` event fires only when no flow handled the message.
 Replies typed in the Inbox are sent through the bot.
 
+## Known limitations
+
+Read these before you rely on the Telegram channel:
+
+- **Users must message the bot first.** Telegram bots can't start a chat, so
+  there are no Telegram campaigns or broadcasts; campaigns stay WhatsApp only.
+  Share the bot's `t.me` link or a deep link to get people talking to it.
+- **No phone numbers.** Telegram doesn't share them, so Telegram leads have an
+  empty phone unless your flow asks for one.
+- **Incoming photos and files aren't downloaded.** The inbox shows them as
+  `[photo]`, `[document]`, … with their caption; open Telegram to see the file.
+- **Outgoing media must be a public URL.** Media uploaded as a WhatsApp media id
+  can't be sent to Telegram.
+- **Private chats only.** Groups and channels are ignored.
+- **One bot per workspace**, and a bot belongs to one workspace.
+- **The page acts on your own workspace.** Like the WhatsApp pages, the
+  Telegram page uses the workspace of the signed-in user. Admins, staff and
+  agency users who manage other workspaces should connect the bot while signed
+  in as a member of that workspace (admins and staff can also call the API
+  with `?client_id=<id>`).
+- **Requirements:** an **https** `BACKEND_PUBLIC_URL`, a running **Celery
+  worker**, the encryption key that already protects WhatsApp keys (losing it
+  means reconnecting every bot), and `migrate` 0071.
+
 ## 5. API
 
 All endpoints except the webhook need a signed-in user and act on that user's

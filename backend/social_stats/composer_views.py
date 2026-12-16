@@ -441,6 +441,57 @@ class PostQueueViewSet(TenantScopedMixin, viewsets.ModelViewSet):
 
 
 # ── Preflight ─────────────────────────────────────────────────────────────────
+# Media types that publish an uploaded file, and the fewest items each needs.
+_MEDIA_MINIMUM = {'image': 1, 'video': 1, 'reel': 1, 'story': 1, 'carousel': 2}
+
+
+def _int_or_none(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _asset_ids(media_urls) -> list:
+    """The MediaAsset ids referenced as `asset:<id>` in a media_urls list."""
+    out = []
+    for u in media_urls or []:
+        if isinstance(u, str) and u.startswith('asset:'):
+            i = _int_or_none(u.split(':', 1)[1])
+            if i is not None:
+                out.append(i)
+    return out
+
+
+def _media_errors(media_type: str, media_urls: list, assets_by_id: dict) -> list:
+    """Problems publishing would hit with these media_urls.
+
+    Mirrors orchestrator._resolve_media_urls: an `asset:<id>` this workspace
+    doesn't own is silently dropped there, and anything that isn't an http(s)
+    URL can't be fetched by the platform.
+    """
+    errors = []
+    usable = 0
+    for u in media_urls:
+        if isinstance(u, str) and u.startswith('asset:'):
+            i = _int_or_none(u.split(':', 1)[1])
+            if i is None or i not in assets_by_id:
+                errors.append(f'Media {u!r} was not found in this workspace')
+            else:
+                usable += 1
+        elif isinstance(u, str) and u.lower().startswith(('https://', 'http://')):
+            usable += 1
+        else:
+            errors.append(f'Media {str(u)[:80]!r} is not a URL or an uploaded file')
+    minimum = _MEDIA_MINIMUM.get(media_type, 0)
+    if usable < minimum:
+        if media_type == 'carousel':
+            errors.append(f'A carousel needs at least {minimum} images or videos (has {usable})')
+        else:
+            errors.append(f'A {media_type} post needs an image or video attached')
+    return errors
+
+
 class PreflightCheckView(APIView):
     """
     POST: validate a draft post against each target platform's rules
@@ -458,13 +509,24 @@ class PreflightCheckView(APIView):
         targets = [str(p).lower() for p in (data.get('target_platforms') or [])]
         overrides = data.get('platform_overrides') or {}
 
-        # Resolve referenced MediaAssets within this tenant for size/format checks
+        if not isinstance(media_urls, list):
+            media_urls = [media_urls]
+        if not isinstance(media_asset_ids, list):
+            media_asset_ids = [media_asset_ids]
+
+        # Resolve referenced MediaAssets within this tenant for size/format
+        # checks: the ids sent in media_assets plus every `asset:<id>` entry in
+        # media_urls (the global list and each platform override), because
+        # that list is what publishing actually uses.
         client_id = self._resolve_client_id(request, data)
-        assets = []
-        if media_asset_ids and client_id:
-            assets = list(MediaAsset.objects.filter(
-                id__in=media_asset_ids, client_id=client_id,
-            ))
+        referenced = set(_asset_ids(media_urls))
+        for o in overrides.values():
+            if isinstance(o, dict) and isinstance(o.get('media_urls'), list):
+                referenced.update(_asset_ids(o['media_urls']))
+        wanted = referenced | {i for i in (_int_or_none(x) for x in media_asset_ids) if i is not None}
+        assets_by_id = {}
+        if wanted and client_id:
+            assets_by_id = {a.id: a for a in MediaAsset.objects.filter(id__in=wanted, client_id=client_id)}
 
         results = {}
         any_block = False
@@ -472,8 +534,12 @@ class PreflightCheckView(APIView):
             o = overrides.get(platform, {}) or {}
             p_content    = o.get('content', content)
             p_media_type = o.get('media_type', media_type)
+            p_media_urls = o.get('media_urls', media_urls)
+            if not isinstance(p_media_urls, list):
+                p_media_urls = [p_media_urls]
 
             errors, warnings = [], []
+            errors.extend(_media_errors(p_media_type, p_media_urls, assets_by_id))
 
             # Capability + text length
             try:
@@ -489,7 +555,11 @@ class PreflightCheckView(APIView):
                 any_block = True
                 continue
 
-            # Per-asset platform validation
+            # Per-asset platform validation: this platform's media plus any
+            # assets sent in media_assets.
+            platform_asset_ids = set(_asset_ids(p_media_urls)) | {
+                i for i in (_int_or_none(x) for x in media_asset_ids) if i is not None}
+            assets = [assets_by_id[i] for i in sorted(platform_asset_ids) if i in assets_by_id]
             for asset in assets:
                 vr = media_service.validate_for_platform(asset, platform, p_media_type)
                 if vr.errors:

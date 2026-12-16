@@ -39,6 +39,7 @@ const PLATFORM_PILLS = [
   { id: 'youtube',            label: 'YT',    color: '#FF0000' },
   { id: 'linkedin',           label: 'LI',    color: '#0A66C2' },
   { id: 'google_my_business', label: 'GMB',   color: '#34A853' },
+  { id: 'telegram',           label: 'TG',    color: '#229ED9' },
 ];
 
 const SENTIMENT = {

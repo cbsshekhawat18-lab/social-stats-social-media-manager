@@ -159,7 +159,6 @@ def detect_follower_milestones(self):
     a milestone has been crossed since the previous day.
     """
     today = timezone.now().date()
-    yesterday = today - timedelta(days=1)
     fired = 0
 
     for client in Client.objects.iterator():

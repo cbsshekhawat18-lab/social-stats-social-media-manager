@@ -41,7 +41,7 @@ def handle_capture_lead(executor, node):
         return str(variables.get(var_name) or fallback)
 
     name     = _pick('name', contact.name)
-    phone    = _pick('phone', contact.phone)
+    phone    = _pick('phone', contact.real_phone)   # '' on Telegram
     email    = _pick('email', contact.email)
     interest = _pick('interest', '')
     budget   = _pick('budget', '')
@@ -75,6 +75,7 @@ def handle_capture_lead(executor, node):
         source_campaign_id=str(tm.get('campaign_id') or '')[:100],
         source_campaign_name=str(tm.get('campaign_name') or '')[:200],
         source_adset_id=str(tm.get('adset_id') or '')[:100],
+        source_channel=getattr(contact, 'channel', '') or 'whatsapp',
         tags=tags,
     )
 
@@ -145,7 +146,7 @@ def _notify_lead_captured(executor, lead) -> None:
         return
 
     frontend = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')
-    contact_label = lead.name or lead.phone or executor.contact.phone
+    contact_label = lead.name or lead.phone or executor.contact.display_label
     flow_name = executor.flow.name if executor.flow else 'a flow'
 
     dispatch_notification(
@@ -272,7 +273,8 @@ def handle_webhook(executor, node):
         body['variables'] = {k: v for k, v in (executor.variables or {}).items() if not k.startswith('_')}
     body['conversation_id'] = executor.conversation.id
     body['flow_id']         = executor.flow.id if executor.flow else None
-    body['contact'] = {'phone': executor.contact.phone, 'name': executor.contact.name}
+    body['contact'] = {'phone': executor.contact.real_phone, 'name': executor.contact.name,
+                       'channel': executor.contact.channel, 'username': executor.contact.username}
     if data.get('body_template'):
         body['custom_body'] = render(str(data['body_template']), executor.variables)
 
@@ -374,7 +376,7 @@ def handle_crm_push(executor, node):
 
     # Fallbacks for the standard fields come from the contact record.
     contact = executor.contact
-    variables = {'phone': contact.phone, 'name': contact.name, 'email': contact.email,
+    variables = {'phone': contact.real_phone, 'name': contact.name, 'email': contact.email,
                  **{k: v for k, v in (executor.variables or {}).items() if v not in (None, '')}}
     field_map = data.get('field_map') or _CRM_DEFAULT_FIELDS
     body = {}
@@ -387,7 +389,7 @@ def handle_crm_push(executor, node):
     if data.get('include_source', True):
         tm = executor.conversation.trigger_metadata or {}
         body['source'] = {
-            'channel': 'whatsapp',
+            'channel': contact.channel or 'whatsapp',
             'flow_id': executor.flow.id if executor.flow else None,
             'conversation_id': executor.conversation.id,
             'ad_id': tm.get('ad_id', ''),

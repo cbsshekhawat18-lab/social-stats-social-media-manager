@@ -168,9 +168,9 @@ def generate_flow_with_ai(request):
             max_tokens=2200, temperature=0.4,
             use_cache=False,
         )
-    except Exception as e:  # noqa: BLE001
+    except Exception:  # noqa: BLE001
         logger.exception('flow generator AI call failed')
-        return Response({'error': f'AI call failed: {e}'}, status=502)
+        return Response({'error': 'The AI service is unavailable right now. Please try again.'}, status=502)
 
     spec = _extract_json(raw)
     if not spec or not isinstance(spec.get('nodes'), list) or not isinstance(spec.get('edges'), list):
@@ -266,8 +266,9 @@ def suggest_reply(request, conversation_id):
             max_tokens=400, temperature=0.5, fast=True,  # Haiku — cheap + fast
             use_cache=False,
         )
-    except Exception as e:  # noqa: BLE001
-        return Response({'error': f'AI call failed: {e}'}, status=502)
+    except Exception:  # noqa: BLE001
+        logger.exception('bot AI call failed')
+        return Response({'error': 'The AI service is unavailable right now. Please try again.'}, status=502)
 
     spec = _extract_json(raw) or {}
     suggestions = spec.get('suggestions') or []
@@ -320,7 +321,8 @@ def build_persona(request):
             max_tokens=300, temperature=0.5, fast=True,
             use_cache=False,
         ).strip().strip('"').strip()
-    except Exception as e:  # noqa: BLE001
-        return Response({'error': f'AI call failed: {e}'}, status=502)
+    except Exception:  # noqa: BLE001
+        logger.exception('bot AI call failed')
+        return Response({'error': 'The AI service is unavailable right now. Please try again.'}, status=502)
 
     return Response({'persona': persona})

@@ -41,7 +41,7 @@ actually publishing needs them.
 ![The composer: pick the platforms, write once, preview per network, then save, preflight or publish](images/composer.png)
 
 ### Unified inbox
-One queue across DMs, comments, and Google reviews, with **AI reply suggestions**
+One queue across DMs, comments, Google reviews and Telegram chats, with **AI reply suggestions**
 in your brand voice. Reply, assign, and resolve from a single screen.
 
 
@@ -50,6 +50,10 @@ A visual flow editor with conditional branches and **AI chat nodes**. Build
 automated WhatsApp conversations, capture leads (pushed to the CRM), and route
 click-to-WhatsApp ad traffic into flows. Requires a connected WhatsApp account —
 see [CONNECT_WHATSAPP.md](CONNECT_WHATSAPP.md).
+
+The same flows can run on a **Telegram bot**
+([CONNECT_TELEGRAM.md](CONNECT_TELEGRAM.md)). When you publish, **Runs on**
+chooses WhatsApp, Telegram or both.
 
 
 ### Agency marketplace

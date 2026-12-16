@@ -159,6 +159,9 @@ messages that hit the webhook are routed into the bot engine; lead-capture nodes
 push contacts to the CRM. Click-to-WhatsApp ad campaigns land users into the same
 flows. See the [User Guide](USER_GUIDE.md#whatsapp-bot-builder) for building a flow.
 
+The same flows can also answer on a **Telegram bot**; when publishing, **Runs
+on** picks WhatsApp, Telegram or both. See [Connect Telegram](CONNECT_TELEGRAM.md).
+
 ### What you need running
 
 Bots depend on the **Celery worker and beat**, not just the web process:
@@ -254,6 +257,16 @@ are waiting, or dropped off — and for linked CTWA campaigns the funnel
 ad click → conversation → lead → converted with **cost per lead** (spend is
 synced from Meta on the campaign page).
 
+
+## Known limitations
+
+- **The Messaging pages act on your own workspace.** The app doesn't yet send a
+  selected client workspace to the WhatsApp (and Telegram) pages. Admins, staff
+  and agency users who manage other workspaces should set up WhatsApp while
+  signed in as a member of that workspace. Through the API, admins and staff can
+  pass `?client_id=<id>`; for agency users the WhatsApp dashboard, inbox and
+  direct-send endpoints don't accept it yet and show the agency's own
+  workspace. Contributions welcome.
 
 ## Going live
 

@@ -66,7 +66,6 @@ def _fake_clip(*, duration=5.0, size=(1920, 1080)):
 def _seed_video_asset(client, *, duration=5.0):
     """Create a MediaAsset with a small fake .mp4 payload on disk."""
     fake_bytes = b'\x00\x00\x00\x14ftypmp42\x00\x00\x00\x00mp42isom' + b'\x00' * 256
-    f = SimpleUploadedFile('clip.mp4', fake_bytes, content_type='video/mp4')
     asset = MediaAsset(
         client=client, mime_type='video/mp4',
         file_size=len(fake_bytes),

@@ -86,13 +86,20 @@ class BotExecutor:
         self._pinbot      = pinbot
         self._depth       = 0
 
-    # ── Pinbot accessor (lazy so tests can pass a fake) ──────────────────
+    # ── Sender accessor (lazy so tests can pass a fake) ──────────────────
     @property
     def pinbot(self):
+        """The channel sender. Injected by the caller (webhook processing,
+        tests); otherwise — timers, handoffs — chosen by the contact's
+        channel: the workspace's Telegram bot or its WhatsApp account."""
         if self._pinbot is not None:
             return self._pinbot
-        from ..whatsapp_service import get_whatsapp_client
-        self._pinbot = get_whatsapp_client(self.client.id)
+        if getattr(self.contact, 'channel', 'whatsapp') == 'telegram':
+            from ..telegram_service import get_telegram_sender
+            self._pinbot = get_telegram_sender(self.client.id)
+        else:
+            from ..whatsapp_service import get_whatsapp_client
+            self._pinbot = get_whatsapp_client(self.client.id)
         return self._pinbot
 
     # ── Graph (pinned version → live flow) ───────────────────────────────

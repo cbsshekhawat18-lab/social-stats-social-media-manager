@@ -12,6 +12,8 @@ WhatsApp 24-hour customer-service window.
 Free-form messages (text, media, buttons, lists, AI replies) may only be sent
 within 24 hours of the contact's last inbound message. Outside that window
 only approved templates are delivered — Meta rejects anything else.
+
+Telegram has no such window: a bot may message anyone who started it.
 """
 from __future__ import annotations
 
@@ -25,6 +27,8 @@ SERVICE_WINDOW = timedelta(hours=24)
 
 def in_service_window(contact, now: Optional[timezone.datetime] = None) -> bool:
     """True if a free-form message to `contact` is allowed right now."""
+    if getattr(contact, 'channel', 'whatsapp') == 'telegram':
+        return True
     last = getattr(contact, 'last_inbound_at', None)
     if not last:
         return False

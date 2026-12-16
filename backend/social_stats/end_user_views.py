@@ -154,7 +154,7 @@ def end_user_signup(request):
             created_via='end_user_signup',
             subscription_plan='free',
         )
-        profile = UserProfile.objects.create(
+        UserProfile.objects.create(
             user=user,
             role='client',
             account_type='end_user',

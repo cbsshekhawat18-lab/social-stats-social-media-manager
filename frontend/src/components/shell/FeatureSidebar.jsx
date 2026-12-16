@@ -438,7 +438,7 @@ const NAV_SETS = {
 
   messaging: {
     label: 'Messaging',
-    subtitle: 'WhatsApp & SMS',
+    subtitle: 'WhatsApp & Telegram',
     icon: Inbox,
     sections: [
       {
@@ -474,6 +474,7 @@ const NAV_SETS = {
         title: 'Setup',
         items: [
           { label: 'Account',  icon: Settings, path: '/account',                                  permission: 'whatsapp.manage_account' },
+          { label: 'Telegram bot', icon: Send,         path: '/telegram',                      permission: 'whatsapp.manage_account' },
           { label: 'Webhooks', icon: Webhook,  path: '/account#webhooks', disabled: true },
         ],
       },

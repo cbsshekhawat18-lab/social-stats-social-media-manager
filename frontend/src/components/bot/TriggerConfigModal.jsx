@@ -13,6 +13,9 @@
  * / referral_link / button_reply / manual), saves the patched flow via
  * botAPI.patch, then calls botAPI.publish. The editor uses the returned
  * is_active flag to flip its UI.
+ *
+ * "Runs on" (ChannelPicker) limits the flow to WhatsApp and/or Telegram. It is
+ * saved as trigger_config.channels; no list means every channel.
  */
 import { useState } from 'react';
 import { X, Plus, Sparkles, ArrowRight, AlertTriangle } from 'lucide-react';
@@ -25,10 +28,22 @@ const TRIGGER_TYPES = [
   { value: 'ctwa_ad',       label: 'Click-to-WhatsApp ad',  desc: 'Triggered when someone clicks a Meta CTWA ad.' },
   { value: 'keyword',       label: 'Keyword in message',     desc: 'Triggered when an inbound message matches a keyword.' },
   { value: 'first_message', label: 'First message ever',     desc: 'Runs once for any new contact.' },
-  { value: 'referral_link', label: 'WhatsApp link referral', desc: 'Triggered when wa.me link includes a known referral code.' },
+  { value: 'referral_link', label: 'Link referral',          desc: 'Triggered when a wa.me or t.me link carries a known referral code.' },
   { value: 'button_reply',  label: 'Button / list reply',    desc: 'Triggered by a specific interactive-message reply id.' },
   { value: 'manual',        label: 'Manual',                 desc: 'No automatic trigger. Use the test endpoint or jump_to_flow.' },
 ];
+
+export const CHANNELS = [
+  { value: 'whatsapp', label: 'WhatsApp' },
+  { value: 'telegram', label: 'Telegram' },
+];
+
+// Which channels a trigger config runs on. No list (or an empty one) = all.
+export function selectedChannels(config) {
+  const list = Array.isArray(config?.channels) ? config.channels : [];
+  const known = list.filter((c) => CHANNELS.some((ch) => ch.value === c));
+  return known.length ? known : CHANNELS.map((ch) => ch.value);
+}
 
 export default function TriggerConfigModal({ flow, onClose, onPublished, onValidationFailed }) {
   const [triggerType, setTriggerType]   = useState(flow.trigger_type || 'ctwa_ad');
@@ -104,8 +119,16 @@ export default function TriggerConfigModal({ flow, onClose, onPublished, onValid
           </div>
 
           {/* Trigger-specific config */}
+          {triggerType === 'ctwa_ad' ? (
+            <Hint>Click-to-WhatsApp ads only reach WhatsApp, so this flow runs on WhatsApp.</Hint>
+          ) : (
+            <ChannelPicker value={config} onChange={setConfig} />
+          )}
+
           {triggerType === 'ctwa_ad' && (
-            <MetaAdsPicker value={config} onChange={setConfig} />
+            <div style={{ marginTop: 12 }}>
+              <MetaAdsPicker value={config} onChange={setConfig} />
+            </div>
           )}
 
           {triggerType === 'keyword' && (
@@ -161,6 +184,38 @@ export default function TriggerConfigModal({ flow, onClose, onPublished, onValid
 // ─────────────────────────────────────────────────────────
 // Per-trigger config widgets
 // ─────────────────────────────────────────────────────────
+export function ChannelPicker({ value, onChange }) {
+  const selected = selectedChannels(value);
+
+  function toggle(channel, on) {
+    const next = CHANNELS.map((c) => c.value)
+      .filter((c) => (c === channel ? on : selected.includes(c)));
+    if (!next.length) return;                       // at least one channel
+    const { channels: _drop, ...rest } = value || {};
+    // Every channel ticked = no limit, so new channels are included later too.
+    onChange(next.length === CHANNELS.length ? rest : { ...rest, channels: next });
+  }
+
+  return (
+    <Field label="Runs on">
+      <div role="group" aria-label="Runs on" style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+        {CHANNELS.map((c) => {
+          const checked = selected.includes(c.value);
+          const last = checked && selected.length === 1;
+          return (
+            <label key={c.value} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-secondary)' }}
+                   title={last ? 'A flow needs at least one channel' : undefined}>
+              <input type="checkbox" checked={checked} disabled={last}
+                     onChange={(e) => toggle(c.value, e.target.checked)} />
+              {c.label}
+            </label>
+          );
+        })}
+      </div>
+    </Field>
+  );
+}
+
 function KeywordConfig({ value, onChange }) {
   const keywords = value?.keywords || [];
   const [draft, setDraft] = useState('');
@@ -246,7 +301,9 @@ function ReferralLinkConfig({ value, onChange }) {
                style={inputStyle} />
       </div>
       <p style={{ marginTop: 6, fontSize: 12, color: 'var(--text-tertiary)' }}>
-        Use these codes in your <code>wa.me/&lt;number&gt;?text=…</code> tracking URLs. The bot triggers when an inbound message carries the referral code.
+        Use these codes in your <code>wa.me/&lt;number&gt;?text=…</code> tracking URLs, or as a Telegram
+        deep link <code>t.me/&lt;your_bot&gt;?start=CODE</code> (letters, digits, <code>_</code> and <code>-</code> only).
+        The bot triggers when an inbound message carries the referral code.
       </p>
     </Field>
   );

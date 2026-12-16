@@ -366,6 +366,7 @@ function buildPages(basePath) {
     { id: 'messaging-templates', label: 'Templates',       hint: 'Approved templates',    icon: FileType,        path: `${basePath}/messaging/templates` },
     { id: 'messaging-contacts',  label: 'Contacts',        hint: 'Audience',              icon: Users2,          path: `${basePath}/messaging/contacts` },
     { id: 'messaging-account',   label: 'WhatsApp account', hint: 'Provider setup',        icon: Settings,        path: `${basePath}/messaging/account` },
+    { id: 'messaging-telegram',  label: 'Telegram bot',    hint: 'Connect a Telegram bot', icon: Send,            path: `${basePath}/messaging/telegram` },
   ];
 }
 

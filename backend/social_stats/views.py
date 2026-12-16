@@ -677,9 +677,7 @@ class AlertViewSet(viewsets.ModelViewSet):
     http_method_names  = ['get', 'post', 'head', 'options']
 
     def get_queryset(self):
-        try:
-            profile = self.request.user.profile
-        except Exception:
+        if not hasattr(self.request.user, 'profile'):
             return Alert.objects.none()
 
         client_ids = _agency_client_ids(self.request)
@@ -692,6 +690,15 @@ class AlertViewSet(viewsets.ModelViewSet):
         if is_read is not None:
             qs = qs.filter(is_read=(is_read.lower() == 'true'))
         return qs
+
+    def perform_create(self, serializer):
+        # Alerts are normally created by the system; a user may only add one
+        # to a workspace they can see.
+        from rest_framework.exceptions import PermissionDenied
+        client = serializer.validated_data.get('client')
+        if client is None or client.id not in _agency_client_ids(self.request):
+            raise PermissionDenied('You cannot create alerts for this client.')
+        serializer.save()
 
     @action(detail=True, methods=['post'])
     def mark_read(self, request, pk=None):

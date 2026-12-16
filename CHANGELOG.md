@@ -2,9 +2,56 @@
 
 ## [Unreleased]
 
-**Bring your own WhatsApp provider**, and the WhatsApp bot builder: engine
-fixes, flow versions, validation, AI nodes and analytics. See
-`docs/CONNECT_WHATSAPP.md`.
+**Telegram bots**, **bring your own WhatsApp provider**, and the WhatsApp bot
+builder: engine fixes, flow versions, validation, AI nodes and analytics. See
+`docs/CONNECT_TELEGRAM.md` and `docs/CONNECT_WHATSAPP.md`.
+
+### Telegram
+
+- Each workspace can connect one Telegram bot in **Messaging → Telegram bot**
+  (token from @BotFather). Published bot flows run on it unchanged: buttons
+  and lists become inline buttons, location requests a share-location button,
+  templates are sent as text. There is no 24-hour window on Telegram.
+- **Runs on** (WhatsApp / Telegram) when publishing limits a flow to a channel
+  (`trigger_config.channels`; no list = every channel).
+- `t.me/<bot>?start=CODE` deep links start link-referral flows. `/stop` opts a
+  user out, `/start` opts them back in. Group chats are ignored.
+- Every message and bot reply is copied to the unified Inbox (platform
+  `telegram`, pill **TG**); a thread is unread only when no flow handled the
+  message, and Inbox replies go out through the bot.
+- Leads from Telegram have `source_channel = telegram` and no phone number.
+- The token is stored encrypted and never returned, logged or put in error
+  messages. Each bot has its own webhook URL and secret
+  (`X-Telegram-Bot-Api-Secret-Token`); a bot can belong to one workspace only.
+- Telegram contacts are kept out of WhatsApp contacts, lists, campaigns, the
+  WhatsApp inbox and direct sends. `GET /api/whatsapp/contacts/` takes
+  `?channel=telegram` or `?channel=all` (default `whatsapp`).
+- New endpoints: `/api/telegram/bot/` (GET/POST/DELETE),
+  `/api/telegram/bot/test/`, `/api/telegram/bot/refresh_webhook/`,
+  `/api/telegram/webhook/<key>/`. New setting `TELEGRAM_API_BASE_URL`.
+- **Upgrading:** run `migrate` (0071). Existing contacts become channel
+  `whatsapp`. To use Telegram, set `BACKEND_PUBLIC_URL` to an **https**
+  address (Telegram refuses http webhooks) and keep the Celery worker
+  running; tokens are encrypted with the key that protects WhatsApp keys.
+- **Known limitations:** users must message the bot first (no Telegram
+  campaigns); Telegram doesn't share phone numbers; incoming photos and files
+  aren't downloaded; outgoing media must be public URLs; private chats only.
+  The WhatsApp and Telegram pages act on the signed-in user's own workspace,
+  so admins, staff and agency users can't pick a client workspace there yet.
+  See `docs/CONNECT_TELEGRAM.md#known-limitations`.
+
+### Fixes
+
+- Preflight checks the media attached to each platform: missing or foreign
+  uploads, non-URL media, carousels with fewer than 2 items, and image/video
+  posts with nothing attached are reported.
+- Tenant guards: creating an alert for another workspace is refused, and
+  workspace-scoped create/update calls reject related objects from another
+  workspace; the workspace of a saved object can't be changed.
+- AI and WhatsApp provider errors no longer show internal exception text.
+- WhatsApp: "add to list" and list add/remove counts report only real changes
+  and only use contacts of the list's workspace; cancelled campaigns can't be
+  retried; opening an inbox thread marks its messages read.
 
 ### WhatsApp providers
 

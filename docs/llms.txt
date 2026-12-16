@@ -1,6 +1,6 @@
 # Social Stats
 
-> Social Stats is an open-source, self-hostable social media management platform for agencies and teams. It publishes to Facebook, Instagram, YouTube, LinkedIn and Google Business from one composer, runs many client workspaces with enforced tenant isolation, and adds analytics, a unified inbox, WhatsApp bots and an AI assistant. Django + React, MIT.
+> Social Stats is an open-source, self-hostable social media management platform for agencies and teams. It publishes to Facebook, Instagram, YouTube, LinkedIn and Google Business from one composer, runs many client workspaces with enforced tenant isolation, and adds analytics, a unified inbox, WhatsApp and Telegram bots and an AI assistant. Django + React, MIT.
 
 Social Stats is an open alternative to Hootsuite, Buffer and Sprout Social, built and maintained by Gigai Kripa Services (https://gigaikripaservices.com/social-stats/). The full text of these docs is at https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/llms-full.txt.
 
@@ -22,6 +22,7 @@ Key facts (version 2.0.0, released 2026-11-13):
 - [Configuration](https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/CONFIGURATION.html): every environment variable
 - [Connect social accounts](https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/CONNECT_ACCOUNTS.html): Facebook, Instagram, YouTube, LinkedIn, Google Business
 - [Connect WhatsApp](https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/CONNECT_WHATSAPP.html): WhatsApp Business and the bot builder
+- [Connect Telegram](https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/CONNECT_TELEGRAM.html): run the bot flows on a Telegram bot
 - [Going live](https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/GOING_LIVE.html): production checklist and platform app review
 - [User guide](https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/USER_GUIDE.html): the account types and every module
 - [FAQ](https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/faq.html): cost, platforms, self-hosting, security, 2.0.0

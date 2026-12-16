@@ -15,8 +15,8 @@ and the keys.
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 
 > **Status:** early-stage. It runs end to end (auth, OAuth onboarding,
-> analytics, composer, AI features, the click-to-WhatsApp bot builder,
-> marketplace) and its 390+ backend tests pass, but it has no launch partners yet:
+> analytics, composer, AI features, the WhatsApp and Telegram bot builder,
+> marketplace) and its 640+ backend tests pass, but it has no launch partners yet:
 > expect rough edges, and please report them.
 
 ---
@@ -75,6 +75,7 @@ Full guides live on the **[docs site](https://cbsshekhawat18-lab.github.io/socia
 - [Configuration](docs/CONFIGURATION.md) — every `.env` variable explained
 - [Connect Social Accounts](docs/CONNECT_ACCOUNTS.md) — Meta, Google, LinkedIn (exact scopes & redirect URIs)
 - [Connect WhatsApp](docs/CONNECT_WHATSAPP.md) — connect your own provider (Meta Cloud API, Pinbot, others) + webhook setup
+- [Connect Telegram](docs/CONNECT_TELEGRAM.md) — run the same bot flows on a Telegram bot
 - [Going Live](docs/GOING_LIVE.md) — platform app-review & production checklist
 - [User Guide](docs/USER_GUIDE.md) — the three account types and every module
 - [FAQ & Troubleshooting](docs/FAQ_TROUBLESHOOTING.md) — common failures and fixes
@@ -85,7 +86,7 @@ Full guides live on the **[docs site](https://cbsshekhawat18-lab.github.io/socia
 ## Features
 
 Social Stats leads with the three capabilities its test suite covers best
-(`python manage.py test social_stats`: 390+ tests, all passing on Python 3.12).
+(`python manage.py test social_stats`: 640+ tests, all passing on Python 3.12).
 
 ### 📅 Publishing to five platforms — 59 tests
 - Publishers for Facebook, Instagram, YouTube, LinkedIn and Google Business behind one
@@ -116,14 +117,16 @@ Social Stats leads with the three capabilities its test suite covers best
 - **Analytics** — daily-metric ingestion across the five platforms into per-client
   dashboards (impressions, reach, clicks, video views, followers), per-platform
   tables and charts, date-range filters, exportable reports, sync logs and alerts
-- **Unified inbox** — DMs, comments and Google reviews in one queue with AI reply
-  suggestions; **reviews** management
+- **Unified inbox** — DMs, comments, Google reviews and Telegram chats in one queue
+  with AI reply suggestions; **reviews** management
 - **AI Studio** (Anthropic Claude) — Cmd/Ctrl+J assistant with tool use, Smart
   Composer, Caption Writer, Post Ideas, Hashtag Research, Brand Voice training,
   AI Insights, AI-narrated monthly reports, usage tracking
 - **WhatsApp & click-to-WhatsApp bots** — WhatsApp dashboard, inbox, contacts,
   lists, templates, campaigns; a visual bot-flow editor with conditional branches
   and AI nodes; human hand-off queue, bot analytics, template gallery
+- **Telegram bots** — connect a bot from @BotFather and the same flows run on
+  Telegram (inline buttons, `t.me` deep links, `/stop` opt-out, inbox replies)
 - **Leads/CRM** — captured leads with conversation history
 - **Agency marketplace** — two-sided directory with profiles, reviews, invites,
   manage-requests and disputes
@@ -160,7 +163,7 @@ Every module is described in the [User Guide](docs/USER_GUIDE.md).
 
 1. **Connect accounts** — link Facebook, Instagram, YouTube, LinkedIn, Google Business, and WhatsApp via OAuth or the in-app manual setup wizard. Tokens are encrypted at rest, per workspace. See [docs/CONNECT_ACCOUNTS.md](docs/CONNECT_ACCOUNTS.md).
 2. **Plan & publish** — draft once in the composer, format per platform, schedule on the content calendar; agency posts can route through client approval.
-3. **Engage** — DMs, comments, and Google reviews land in one unified inbox with AI-suggested replies; build automated WhatsApp/CTWA bot flows.
+3. **Engage** — DMs, comments, and Google reviews land in one unified inbox with AI-suggested replies; build automated WhatsApp/CTWA bot flows that also run on Telegram.
 4. **Measure** — Celery syncs daily metrics into per-client analytics dashboards, with AI-narrated monthly reports.
 5. **Self-host** — run it on your own infrastructure (Django + DRF + Celery + Postgres + React); you own the data and the keys.
 
@@ -177,7 +180,7 @@ for the full picture.
 | Hosting | **Self-host, own your data** | Vendor cloud only |
 | Source code | **Public & forkable** | Closed |
 | Cost | **Free to self-host** | Paid subscription |
-| Platform coverage | FB, IG, YouTube, LinkedIn, Google Business + WhatsApp | Varies by plan |
+| Platform coverage | FB, IG, YouTube, LinkedIn, Google Business + WhatsApp, Telegram | Varies by plan |
 | Maturity / support | Early-stage, community | Mature, commercial SLAs |
 
 ---

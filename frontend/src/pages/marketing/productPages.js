@@ -178,7 +178,7 @@ export const productPages = {
   // ── 3. Inbox ─────────────────────────────────────────────────────────────
   'inbox': {
     title: 'Unified inbox',
-    description: 'DMs, comments, mentions, and reviews from Facebook, Instagram, WhatsApp, YouTube, and Google Business Profile — all in one inbox.',
+    description: 'DMs, comments, mentions, and reviews from Facebook, Instagram, WhatsApp, Telegram, YouTube, and Google Business Profile — all in one inbox.',
     eyebrow: 'Inbox',
     heroTitle: 'All conversations, one inbox',
     heroSubtitle: 'Every DM, every comment, every review — sorted, AI-prioritised, replyable. Stop missing customers because you forgot to check Instagram.',
@@ -225,7 +225,7 @@ export const productPages = {
       title: 'Inbox capabilities',
       columns: 4,
       items: [
-        { icon: MessageCircle, title: 'WhatsApp',         description: 'Two-way + 24h window awareness.' },
+        { icon: MessageCircle, title: 'WhatsApp & Telegram', description: 'Two-way chat, 24h window awareness on WhatsApp.' },
         { icon: Bell,          title: 'IG / FB DMs',      description: 'Comments + mentions + DMs unified.' },
         { icon: Star,          title: 'GMB reviews',      description: 'AI-suggested replies in 5 sec.' },
         { icon: MessageSquare, title: 'YouTube comments', description: 'Reply, hide, pin from one place.' },
@@ -309,7 +309,7 @@ export const productPages = {
     description: 'Visual drag-drop flow editor for click-to-WhatsApp ad funnels. Capture, qualify, and convert leads 24/7.',
     eyebrow: 'Bot Builder',
     heroTitle: 'Build conversational ad funnels in minutes',
-    heroSubtitle: 'A drag-drop visual editor for the WhatsApp flows that follow your CTWA ads. 30+ node types, AI takeover, lead-to-CRM in one shot.',
+    heroSubtitle: 'A drag-drop visual editor for the WhatsApp flows that follow your CTWA ads, and the same flows on your Telegram bot. 30+ node types, AI takeover, lead-to-CRM in one shot.',
     heroDemo: BotBuilderPreview,
     stripes: [
       {

@@ -156,7 +156,7 @@ def run_whatsapp_campaign(self, campaign_id):
         logger.warning('run_whatsapp_campaign: template %s not approved', template.id)
         return
 
-    contacts = campaign.contact_list.contacts.filter(opt_in_status='opted_in')
+    contacts = campaign.contact_list.contacts.filter(opt_in_status='opted_in', channel='whatsapp')
     total = contacts.count()
     if total == 0:
         campaign.status = 'failed'

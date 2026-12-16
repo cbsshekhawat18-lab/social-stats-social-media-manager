@@ -220,11 +220,11 @@ class WorkflowC_HTTPPathReinstated(TestCase):
         from social_stats.marketplace_models import default_relation_permissions
 
         client = _client('wf-c')
-        owner = _user(role='client', client_obj=client)
+        _user(role='client', client_obj=client)   # the workspace owner exists
         agency = _agency()
         member = _make_agency_member(agency)
 
-        relation = AgencyClientRelation.objects.create(
+        AgencyClientRelation.objects.create(
             agency=agency, client=client, status='active',
             initiated_by='agency',
             permissions={**default_relation_permissions(), 'delete_posts': True},

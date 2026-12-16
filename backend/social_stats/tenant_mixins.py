@@ -33,7 +33,8 @@ them is a future cleanup.
 """
 from typing import Optional
 
-from rest_framework.exceptions import PermissionDenied
+from django.db import models
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 
 class TenantScopedMixin:
@@ -138,6 +139,7 @@ class TenantScopedMixin:
         client_id = self.resolved_client_id()
         if client_id is None:
             raise PermissionDenied('No client context available for this user')
+        self._assert_related_in_tenant(serializer.validated_data, client_id)
 
         extra = {f'{self.client_field_name}_id': client_id}
         model = serializer.Meta.model
@@ -145,5 +147,32 @@ class TenantScopedMixin:
         if 'created_by' in field_names:
             extra['created_by'] = self.request.user
         serializer.save(**extra)
+
+    def perform_update(self, serializer):
+        """An update never moves a row to another workspace, and may only
+        point it at objects of its own workspace."""
+        f = self.client_field_name
+        instance = serializer.instance
+        client_id = getattr(instance, f'{f}_id', None)
+        if client_id is None:
+            serializer.save()
+            return
+        self._assert_related_in_tenant(serializer.validated_data, client_id)
+        serializer.save(**{f: getattr(instance, f)})
+
+    def _assert_related_in_tenant(self, validated_data, client_id):
+        """Every related object in the request (foreign key or many-to-many)
+        that belongs to a workspace must belong to `client_id`. Answers like a
+        missing id, so other workspaces' ids can't be probed."""
+        for key, value in (validated_data or {}).items():
+            if key == self.client_field_name:
+                continue
+            items = value if isinstance(value, (list, tuple, set)) else [value]
+            for obj in items:
+                if not isinstance(obj, models.Model):
+                    continue
+                owner = getattr(obj, 'client_id', None)
+                if owner is not None and owner != client_id:
+                    raise ValidationError({key: [f'Invalid pk "{obj.pk}" - object does not exist.']})
 
     _resolved_client_id = resolved_client_id

@@ -19,6 +19,7 @@ background tasks, 15 scheduled jobs and 400 backend tests, all passing.
 | LinkedIn | Posts | Daily page metrics | Post comments |
 | Google Business Profile | Posts | Daily profile metrics | Reviews |
 | WhatsApp Business | Campaigns and templates | Bot analytics | Messages |
+| Telegram | Bot flows | Bot analytics | Messages |
 
 Facebook Page DMs need the `pages_messaging` permission, which Social Stats does
 not request, so the inbox pulls Page comments instead.
@@ -97,6 +98,17 @@ Everything else works without one.
 - **Bot analytics** per flow.
 
 [Connect WhatsApp](CONNECT_WHATSAPP.md) covers the account and the webhook.
+
+## Telegram
+
+- **The same bot flows on Telegram.** Connect a bot from @BotFather and your
+  published flows answer Telegram users too; buttons and lists become
+  tappable buttons. **Runs on** limits a flow to WhatsApp or Telegram.
+- **Deep links.** `t.me/<bot>?start=CODE` starts a link-referral flow.
+- **Inbox.** Unhandled messages land in the unified inbox, and replies go out
+  through the bot. `/stop` and `/start` opt users out and back in.
+
+[Connect Telegram](CONNECT_TELEGRAM.md) covers the bot and the webhook.
 
 ## Agencies
 

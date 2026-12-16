@@ -193,6 +193,9 @@ from .whatsapp_views import (
     WhatsAppProviderListView,
 )
 from .whatsapp_webhook_views import pinbot_webhook, whatsapp_account_webhook
+from .telegram_views import (
+    TelegramBotView, TelegramBotTestView, TelegramBotRefreshWebhookView, telegram_webhook,
+)
 from .bot_views import (
     BotFlowViewSet, BotTemplateViewSet, BotConversationViewSet, CTWACampaignViewSet,
     BotKnowledgeDocViewSet, bot_settings,
@@ -562,6 +565,12 @@ urlpatterns = [
     path('whatsapp/providers/',     WhatsAppProviderListView.as_view(), name='wa_providers'),
     path('whatsapp/webhook/',       pinbot_webhook,                     name='wa_webhook'),
     path('whatsapp/webhook/<str:webhook_key>/', whatsapp_account_webhook, name='wa_account_webhook'),
+
+    # Telegram bot channel
+    path('telegram/bot/',                 TelegramBotView.as_view(),               name='telegram_bot'),
+    path('telegram/bot/test/',            TelegramBotTestView.as_view(),           name='telegram_bot_test'),
+    path('telegram/bot/refresh_webhook/', TelegramBotRefreshWebhookView.as_view(), name='telegram_bot_refresh_webhook'),
+    path('telegram/webhook/<str:webhook_key>/', telegram_webhook,                  name='telegram_webhook'),
 
     # Ads waitlist (stub for upcoming Ads module)
     path('notify-ads/',             notify_ads,                         name='notify_ads'),

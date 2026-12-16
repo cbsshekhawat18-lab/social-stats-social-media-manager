@@ -110,7 +110,7 @@ class DashboardCountsTests(TestCase):
 
     def test_counts_new_leads_in_last_24h_only(self):
         contact = self._whatsapp_contact()
-        recent = Lead.objects.create(
+        Lead.objects.create(
             client=self.client_obj, contact=contact, phone='+919999000888',
             name='Recent', status='new',
         )
@@ -395,7 +395,7 @@ class DashboardTodayTests(TestCase):
             phone='+919999000002', status='converted',
             converted_at=timezone.now(),
         )
-        old_conv = Lead.objects.create(
+        Lead.objects.create(
             client=self.client_obj, contact=contact,
             phone='+919999000003', status='converted',
             converted_at=timezone.now() - timedelta(days=10),

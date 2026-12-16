@@ -324,7 +324,6 @@ def dashboard_today(request):
     now = timezone.now()
     today_start = timezone.make_aware(datetime.combine(now.date(), dtime.min)) \
         if timezone.is_naive(now) else now.replace(hour=0, minute=0, second=0, microsecond=0)
-    yesterday_start = today_start - timedelta(days=1)
     last30_start    = today_start - timedelta(days=30)
     prior30_start   = today_start - timedelta(days=60)
 
@@ -354,7 +353,6 @@ def dashboard_today(request):
 
     # ── Leads ───────────────────────────────────────────────────────
     leads_qs = Lead.objects.filter(client=client)
-    qualified_set = ('qualified', 'converted')
     pipeline_total = leads_qs.filter(
         status__in=['new', 'contacted', 'qualified'],
     ).aggregate(total=Sum('conversion_value'))['total'] or 0

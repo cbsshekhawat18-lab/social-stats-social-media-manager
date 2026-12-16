@@ -180,7 +180,7 @@ def log_bot_conversation_started(event):
         return
 
     flow_name = conv.flow.name if conv.flow_id else 'unknown flow'
-    contact = conv.contact.phone if conv.contact_id else event.payload.get('contact_phone', '')
+    contact = conv.contact.display_label if conv.contact_id else event.payload.get('contact_phone', '')
     log_activity(
         client=event.client,
         actor_user=None,

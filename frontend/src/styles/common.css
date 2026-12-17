@@ -1,3 +1,11 @@
+/* ============================================================================
+ *  Social Stats — Social Media Management & Marketing Platform
+ *  Author    : Chandrabhan Shekhawat
+ *  Company   : Gigai Kripa Services
+ *  Website   : https://gigaikripaservices.com/
+ *  Copyright (c) 2026 Chandrabhan Shekhawat / Gigai Kripa Services.
+ *  Released under the MIT License — see LICENSE. Keep this notice.
+ * ========================================================================== */
 .app-page {
   /* One inset for the page and its header, so they always line up. */
   --page-inset: 36px;
@@ -156,6 +164,9 @@
     --ai-fab-bottom: calc(var(--mobile-nav-height) + 12px + env(safe-area-inset-bottom));
   }
 }
+/* The floating AI button sits above everything; hide it while a modal or
+   drawer is open so it never covers that dialog's footer buttons. */
+body:has([aria-modal="true"]) .ai-fab { display: none !important; }
 
 /* SplitLayout (components/layout/SplitLayout.jsx) */
 .split-layout {

@@ -2,10 +2,51 @@
 
 ## [Unreleased]
 
-An **AI agent** for WhatsApp and Telegram, **Telegram everywhere** in the bot
-pages, **Telegram bots**, **bring your own WhatsApp provider**, and the WhatsApp
-bot builder: engine fixes, flow versions, validation, AI nodes and analytics.
-See `docs/AI_AGENT.md`, `docs/CONNECT_TELEGRAM.md` and `docs/CONNECT_WHATSAPP.md`.
+A new **content calendar** with optional AI, an **AI agent** for WhatsApp and
+Telegram, **Telegram everywhere** in the bot pages, **Telegram bots**, **bring
+your own WhatsApp provider**, and the WhatsApp bot builder: engine fixes, flow
+versions, validation, AI nodes and analytics. See `docs/CALENDAR.md`,
+`docs/AI_AGENT.md`, `docs/CONNECT_TELEGRAM.md` and `docs/CONNECT_WHATSAPP.md`.
+
+### Content calendar
+
+- The calendar page is rebuilt: **Day, Week, Month and List** views plus
+  Stats, today / previous / next, a date picker, the workspace time zone, and
+  shortcuts (`t`, `d` `w` `m` `l`, `←` `→`). It remembers your last view.
+- One feed for everything: composer posts (one card per platform), legacy
+  calendar posts, recurring posts and notes, with six statuses (draft, needs
+  approval, scheduled, publishing, published, failed). **Retry** on failed
+  posts.
+- **Drag and drop** with the mouse, touch or keyboard: 15-minute snapping in
+  Day and Week, Month keeps the time, **Undo**, and an alert with rollback if
+  the server refuses. Published posts and past times can't be dropped on.
+- Click an empty slot to open the composer with that time. **Add to next free
+  slot** and best-time suggestions use the workspace's posting schedule and
+  analytics.
+- A collapsible **sidebar** (a drawer on phones): customer picker for agencies
+  and admins, channels with avatars and show/hide, filters for status,
+  platform, tag and creator, and an **Ideas** list of undated drafts you can
+  drag onto a day.
+- Card actions: preview (Instagram, Facebook, LinkedIn, X), duplicate,
+  statistics, delete and open in editor. List view has bulk move, duplicate,
+  delete and tag.
+- **Client share links**: signed, expiring, revocable, read-only links where a
+  customer can **Approve** or **Request changes** without logging in.
+  Approving never publishes. Rate-limited.
+- **Team comments** on posts, with a count on the card.
+- **Optional AI**, off unless the server has `ANTHROPIC_API_KEY` and it is on
+  for the workspace and the user: write, rewrite, adapt per platform,
+  hashtags, alt text, translate, opt-in autocomplete, **Plan my week**
+  (adds ticked ideas as drafts only) and **Find gaps**. AI never publishes,
+  schedules or changes a post by itself.
+- Posts and calendar posts have **tags**. New endpoints under
+  `/api/calendar/` (feed, channels, backlog, share-links, comments,
+  best-times, next-slot, find-gaps, ai/*), `POST
+  /api/composer/posts/<id>/reschedule/`, and the public
+  `/api/public/calendar-share/<token>/`. All additive.
+- The global ✨ assistant button now hides while a drawer or modal is open, so
+  it no longer covers their buttons.
+- **Upgrading:** run `migrate` (0073). No new settings.
 
 ### AI agent
 

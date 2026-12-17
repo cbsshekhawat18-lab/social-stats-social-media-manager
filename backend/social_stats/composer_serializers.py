@@ -16,6 +16,8 @@ from .models import (
 
 
 # ── Media ─────────────────────────────────────────────────────────────────────
+from .calendar_feed import clean_tags
+
 class MediaAssetSerializer(serializers.ModelSerializer):
     file_url      = serializers.SerializerMethodField()
     thumbnail_url = serializers.SerializerMethodField()
@@ -86,7 +88,7 @@ class UnifiedPostSerializer(serializers.ModelSerializer):
             'target_platforms', 'platform_overrides',
             'scheduled_at', 'published_at',
             'status', 'is_recurring', 'recurrence_rule',
-            'ai_generated', 'ai_prompt',
+            'ai_generated', 'ai_prompt', 'tags',
             'created_by', 'created_by_name',
             'created_at', 'updated_at',
             'approved_by', 'approved_at',
@@ -97,6 +99,9 @@ class UnifiedPostSerializer(serializers.ModelSerializer):
             'created_by', 'created_by_name', 'created_at', 'updated_at',
             'approved_by', 'approved_at',
         ]
+
+    def validate_tags(self, value):
+        return clean_tags(value)
 
     def validate_target_platforms(self, value):
         if not isinstance(value, list):
@@ -122,7 +127,7 @@ class UnifiedPostListSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'client', 'title',
             'content', 'media_type', 'target_platforms', 'platform_count',
-            'status', 'scheduled_at', 'published_at',
+            'status', 'scheduled_at', 'published_at', 'tags',
             'created_by', 'created_at',
         ]
         read_only_fields = fields

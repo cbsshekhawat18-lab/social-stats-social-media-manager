@@ -38,6 +38,10 @@ and a **content calendar**. Agency posts can route through **approval flows**
 before they publish. Drafting and scheduling work without connected accounts;
 actually publishing needs them.
 
+The [content calendar](CALENDAR.md) shows every post by day, week or month.
+Drag posts to move them, filter by channel or tag, and send a customer a
+share link so they can approve the plan without logging in.
+
 ![The composer: pick the platforms, write once, preview per network, then save, preflight or publish](images/composer.png)
 
 ### Unified inbox

@@ -6,589 +6,682 @@
  *  Copyright (c) 2026 Chandrabhan Shekhawat / Gigai Kripa Services.
  *  Released under the MIT License — see LICENSE. Keep this notice.
  * ========================================================================== */
-import { useState, useCallback, useEffect } from 'react';
-import { addMonths, subMonths, format, parseISO } from 'date-fns';
-import { ChevronLeft, ChevronRight, Plus, Calendar, List, BarChart2 } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
-import { useClients } from '../hooks/useData';
+/**
+ * Content calendar — one place for every post: composer posts (one card per
+ * channel), older calendar entries, notes and repeating posts. Day, Week,
+ * Month and List views, drag and drop (mouse, touch and keyboard), a channel
+ * sidebar with filters, customer share links and optional AI helpers.
+ * See docs/CALENDAR.md.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
-  useCalendarPosts, useCalendarStats, useCalendarNotes,
-  useCreatePost, useUpcomingPosts,
-} from '../hooks/useCalendar';
-import { PLATFORMS, PLATFORM_LIST } from '../services/platforms';
-import CalendarGrid       from '../components/calendar/CalendarGrid';
-import PostDrawer         from '../components/calendar/PostDrawer';
-import PostFormDrawer     from '../components/calendar/PostFormDrawer';
-import CalendarStats      from '../components/calendar/CalendarStats';
-import UpcomingPosts      from '../components/calendar/UpcomingPosts';
-import PageHeader         from '../components/layout/PageHeader';
-import PageContainer      from '../components/layout/PageContainer';
-import SocialPlatformIcon from '../components/ui/SocialPlatformIcon';
+  DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor,
+  pointerWithin, rectIntersection, useSensor, useSensors,
+} from '@dnd-kit/core';
+import { useSwipeable } from 'react-swipeable';
+import { CalendarDays, Plug, Plus, Search, Share2, SlidersHorizontal, Sparkles } from 'lucide-react';
 
-// ── Inject animation keyframes once ──────────────────────────────────────────
-const STYLE_ID = 'cal-keyframes';
-if (!document.getElementById(STYLE_ID)) {
-  const s = document.createElement('style');
-  s.id = STYLE_ID;
-  s.textContent = `
-    @keyframes calFadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-    .cal-fade { animation: calFadeIn 0.2s ease-out; }
-  `;
-  document.head.appendChild(s);
+import { useAuth } from '../hooks/useAuth';
+import { useCurrentClientId } from '../stores/appStore';
+import { useCalendarPosts, useCalendarStats } from '../hooks/useCalendar';
+import {
+  useCalendarAI, useCalendarBacklog, useCalendarChannels, useCalendarFeed,
+} from '../hooks/useCalendarFeed';
+import { calendarAPI, composerAPI, plannerAPI } from '../services/api';
+import PageContainer from '../components/layout/PageContainer';
+import PageHeader from '../components/layout/PageHeader';
+import Alert from '../components/ui/Alert';
+import Button from '../components/ui/Button';
+import Drawer from '../components/ui/Drawer';
+import EmptyState from '../components/ui/EmptyState';
+import Modal from '../components/ui/Modal';
+import Skeleton from '../components/ui/Skeleton';
+import toast from '../components/ui/toast';
+import CalendarStats from '../components/calendar/CalendarStats';
+import PostFormDrawer from '../components/calendar/PostFormDrawer';
+import AgendaView from '../components/calendar/AgendaView';
+import BacklogPanel from '../components/calendar/BacklogPanel';
+import CalendarToolbar from '../components/calendar/CalendarToolbar';
+import ChannelSidebar from '../components/calendar/ChannelSidebar';
+import ComposerDrawer, { useIsMobile } from '../components/calendar/ComposerDrawer';
+import MonthView from '../components/calendar/MonthView';
+import PlanWeekModal from '../components/calendar/PlanWeekModal';
+import PostActionsSheet from '../components/calendar/PostActionsSheet';
+import PostCard, { cardLabel } from '../components/calendar/PostCard';
+import PostDetailDrawer from '../components/calendar/PostDetailDrawer';
+import ShareLinkModal from '../components/calendar/ShareLinkModal';
+import StatusPill from '../components/calendar/StatusPill';
+import TimeGridView from '../components/calendar/TimeGridView';
+import {
+  SLOT_HEIGHT, STATUS_KEYS, VIEWS, addDays, apiError, dateToWall, fmtDayTime, keyLabel, loadHiddenChannels,
+  loadView, saveHiddenChannels, saveView, shiftAnchor, sourceKey, titleFor, todayKey, viewRange, wallToDate,
+  groupByDay,
+} from '../components/calendar/calendarUtils';
+import '../components/calendar/calendar.css';
+
+const BROWSER_TZ = (() => {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
+})();
+const EMPTY_FILTERS = { statuses: [], platforms: [], tags: [], createdBy: null };
+
+function isTyping(el) {
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
 }
 
-const VIEWS = [
-  { key: 'month', icon: <Calendar size={14} />, label: 'Month'  },
-  { key: 'list',  icon: <List     size={14} />, label: 'List'   },
-  { key: 'stats', icon: <BarChart2 size={14}/>, label: 'Stats'  },
-];
-
-// ── List view helpers ─────────────────────────────────────────────────────────
-function fmt(n) {
-  if (!n) return '0';
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
-  if (n >= 1_000)     return (n / 1_000).toFixed(1) + 'K';
-  return n.toLocaleString();
+function describeDrop(over, tz) {
+  const d = over?.data?.current;
+  if (!d) return 'no drop area';
+  const day = keyLabel(d.dayKey, { weekday: 'long', day: 'numeric', month: 'long' });
+  if (d.h === undefined) return day;
+  return `${day} at ${String(d.h).padStart(2, '0')}:${String(d.mi).padStart(2, '0')}`;
 }
 
-const STATUS_BADGE = {
-  published: { bg: '#D1FAE5', color: '#059669' },
-  scheduled: { bg: '#e6fbff', color: '#007a9a' },
-  draft:     { bg: '#F1F5F9', color: 'var(--text-secondary)' },
-  failed:    { bg: '#FEE2E2', color: '#EF4444' },
-};
-
-// ── List view ─────────────────────────────────────────────────────────────────
-function ListView({ postsByDate, onPostClick, onEditPost, onDeletePost, onReschedule, isAdmin, month, year }) {
-  // Build sorted date groups for the month
-  const prefix = `${year}-${String(month).padStart(2, '0')}`;
-  const entries = Object.entries(postsByDate)
-    .filter(([d]) => d.startsWith(prefix))
-    .sort(([a], [b]) => a.localeCompare(b));
-
-  if (entries.length === 0) {
-    return (
-      <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-tertiary)' }}>
-        <div style={{ fontSize: 48, marginBottom: 12 }}>📅</div>
-        <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 8, color: 'var(--text-primary)' }}>
-          No posts this month
-        </div>
-        <div style={{ fontSize: 13 }}>Schedule your first post using the "+" button above.</div>
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      {entries.map(([dateStr, posts]) => (
-        <div key={dateStr} style={{ marginBottom: 24 }}>
-          {/* Sticky date header */}
-          <div style={{
-            position: 'sticky', top: 0, zIndex: 10,
-            background: 'var(--surface-page)', padding: '8px 0',
-            borderBottom: '2px solid var(--border-default)', marginBottom: 8,
-          }}>
-            <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-primary)' }}>
-              {format(parseISO(dateStr), 'EEEE, MMMM d')}
-            </span>
-            <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--text-tertiary)' }}>
-              {posts.length} post{posts.length !== 1 ? 's' : ''}
-            </span>
-          </div>
-          {posts.map(post => {
-            const p     = PLATFORMS[post.platform] || { color: 'var(--text-secondary)', label: post.platform };
-            const badge = STATUS_BADGE[post.status] || STATUS_BADGE.draft;
-            const timeStr = (post.scheduled_at || post.published_at)
-              ? format(parseISO(post.scheduled_at || post.published_at), 'h:mm a')
-              : '';
-            return (
-              <div key={post.id} style={{
-                display: 'flex', alignItems: 'flex-start', gap: 12,
-                background: 'var(--surface-card)', borderRadius: 10,
-                border: '1px solid var(--border-default)',
-                borderLeft: `4px solid ${p.color}`,
-                padding: '12px 16px', marginBottom: 8,
-              }}>
-                {/* Platform icon */}
-                <div style={{
-                  width: 36, height: 36, borderRadius: '50%',
-                  background: p.color + '20',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 18, flexShrink: 0,
-                }}>
-                  <SocialPlatformIcon platform={post.platform} size={18} />
-                </div>
-
-                {/* Content */}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
-                    <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-primary)' }}>
-                      {post.title || '(no title)'}
-                    </span>
-                    <span style={{
-                      padding: '1px 8px', borderRadius: 20, fontSize: 10, fontWeight: 700,
-                      background: badge.bg, color: badge.color,
-                    }}>
-                      {post.status}
-                    </span>
-                  </div>
-                  <div style={{
-                    fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.4,
-                    overflow: 'hidden', display: '-webkit-box',
-                    WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-                    marginBottom: 4,
-                  }}>
-                    {post.caption || '(no caption)'}
-                  </div>
-                  {post.hashtags && (
-                    <div style={{ fontSize: 11, color: '#007a9a' }}>
-                      {post.hashtags.split(' ').filter(h => h.startsWith('#')).length} hashtags
-                    </div>
-                  )}
-                  {post.status === 'published' && (post.impressions > 0 || post.likes > 0) && (
-                    <div style={{ display: 'flex', gap: 12, fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>
-                      {post.impressions > 0 && <span>👁 {fmt(post.impressions)}</span>}
-                      {post.likes       > 0 && <span>❤️ {fmt(post.likes)}</span>}
-                      {post.comments    > 0 && <span>💬 {fmt(post.comments)}</span>}
-                    </div>
-                  )}
-                </div>
-
-                {/* Right: time + actions */}
-                <div style={{ flexShrink: 0, textAlign: 'right' }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                    {timeStr}
-                  </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button onClick={() => onPostClick(post)} style={listBtnStyle}>View</button>
-                    {isAdmin && post.status !== 'published' && (
-                      <>
-                        <button onClick={() => onEditPost(post)} style={listBtnStyle}>Edit</button>
-                        <button
-                          onClick={() => onDeletePost(post.id)}
-                          style={{ ...listBtnStyle, color: '#EF4444', borderColor: '#FECACA' }}
-                        >
-                          Delete
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-const listBtnStyle = {
-  padding: '4px 10px', borderRadius: 6,
-  background: 'var(--surface-page)', border: '1px solid var(--border-default)',
-  cursor: 'pointer', fontSize: 11, color: 'var(--text-secondary)',
-};
-
-// ── Main CalendarPage ─────────────────────────────────────────────────────────
 export default function CalendarPage({ clientId: propClientId }) {
+  const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user }     = useAuth();
-  const { clients }  = useClients();
-  const isAdmin      = user?.role === 'superadmin' || user?.role === 'staff';
-  const isEmbedded   = !!propClientId;
-  const showClientSelector = isAdmin && !propClientId;
-  const queryClientId = searchParams.get('client');
-  const queryView = searchParams.get('view');
-  const parsedClientId = queryClientId ? parseInt(queryClientId, 10) : null;
-  const initialView = ['month', 'list', 'stats'].includes(queryView) ? queryView : 'month';
+  const switcherClientId = useCurrentClientId();
+  const mobile = useIsMobile();
+  const isAdminArea = location.pathname.startsWith('/admin');
+  const base = isAdminArea ? '/admin/analytics' : '/dashboard/analytics';
+  const userId = user?.id;
 
-  // Client selector for admin
-  const [selectedClientId, setSelectedClientId] = useState(
-    propClientId || parsedClientId || (isAdmin ? null : user?.client_id) || null
+  // ── Workspace ──────────────────────────────────────────────────────────
+  const urlClient = Number(searchParams.get('client')) || null;
+  const [clientId, setClientId] = useState(
+    // A ?client= pick wins; the page's own workspace is only the default, so an
+    // agency can still switch to the customers it manages.
+    urlClient || propClientId || (isAdminArea ? switcherClientId : null) || null,
   );
-  const clientId = selectedClientId;
-
   useEffect(() => {
-    if (!clientId && !isAdmin && user?.client_id) {
-      setSelectedClientId(user.client_id);
-    }
-  }, [user, isAdmin, clientId]);
+    if (propClientId && !urlClient) setClientId(propClientId);
+  }, [propClientId]); // eslint-disable-line
+  useEffect(() => {
+    if (isAdminArea && !propClientId && !urlClient) setClientId(switcherClientId || null);
+  }, [switcherClientId]); // eslint-disable-line
 
-  // Month navigation
-  const now = new Date();
-  const [currentDate, setCurrentDate] = useState(new Date(now.getFullYear(), now.getMonth(), 1));
-  const month = currentDate.getMonth() + 1;
-  const year  = currentDate.getFullYear();
+  const channelsQ = useCalendarChannels(null);
+  const workspaces = useMemo(() => channelsQ.data?.workspaces || [], [channelsQ.data]);
+  const allChannels = useMemo(() => channelsQ.data?.channels || [], [channelsQ.data]);
+  const effectiveClientId = clientId || (workspaces.length === 1 ? workspaces[0].id : null);
+  const workspace = workspaces.find((w) => w.id === effectiveClientId);
+  const channels = useMemo(
+    () => (effectiveClientId ? allChannels.filter((c) => c.client_id === effectiveClientId) : allChannels),
+    [allChannels, effectiveClientId],
+  );
 
-  // View + platform filter
-  const [view,     setView]     = useState(initialView);
-  const [platform, setPlatform] = useState('all');
-
-  const updateSearch = useCallback((updates) => {
+  const pickClient = (id) => {
+    setClientId(id);
     const next = new URLSearchParams(searchParams);
-    Object.entries(updates).forEach(([key, value]) => {
-      if (value === null || value === undefined || value === '') next.delete(key);
-      else next.set(key, String(value));
-    });
+    if (id) next.set('client', String(id)); else next.delete('client');
     setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
+  };
 
+  // ── View + date ────────────────────────────────────────────────────────
+  const urlView = searchParams.get('view');
+  const [view, setViewState] = useState(() => (
+    VIEWS.includes(urlView) ? urlView : loadView(userId, mobile ? 'list' : 'month')
+  ));
+  const setView = useCallback((v) => {
+    setViewState(v);
+    saveView(userId, v);
+    const next = new URLSearchParams(searchParams);
+    next.set('view', v);
+    setSearchParams(next, { replace: true });
+  }, [userId, searchParams, setSearchParams]);
+
+  const [tzGuess, setTzGuess] = useState(BROWSER_TZ);
+  const tz = workspace?.timezone || tzGuess;
+  const today = todayKey(tz);
+  const [anchor, setAnchor] = useState(() => todayKey(BROWSER_TZ));
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    if (parsedClientId && parsedClientId !== clientId) {
-      setSelectedClientId(parsedClientId);
+    const t = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  // ── Filters ────────────────────────────────────────────────────────────
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [hidden, setHidden] = useState(() => loadHiddenChannels(userId));
+  const toggleChannel = (key) => setHidden((h) => {
+    const next = h.includes(key) ? h.filter((k) => k !== key) : [...h, key];
+    saveHiddenChannels(userId, next);
+    return next;
+  });
+  const [collapsed, setCollapsed] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // ── Data ───────────────────────────────────────────────────────────────
+  const feedQ = useCalendarFeed({ clientId: effectiveClientId, view, anchor, filters });
+  const feed = feedQ.data;
+  useEffect(() => { if (feed?.timezone && !workspace) setTzGuess(feed.timezone); }, [feed?.timezone, workspace]);
+  const items = useMemo(
+    () => (feed?.items || []).filter((i) => i.kind === 'note' || !hidden.includes(`${i.client?.id}:${i.platform}`)),
+    [feed, hidden],
+  );
+  const itemsByDay = useMemo(() => groupByDay(items, tz), [items, tz]);
+  const postCount = items.filter((i) => i.kind !== 'note').length;
+  const creators = useMemo(() => {
+    const m = new Map();
+    (feed?.items || []).forEach((i) => { if (i.created_by?.id) m.set(i.created_by.id, i.created_by.name || `User ${i.created_by.id}`); });
+    return [...m.entries()].map(([id, name]) => ({ id, name }));
+  }, [feed]);
+  const backlogQ = useCalendarBacklog(effectiveClientId);
+  const aiQ = useCalendarAI(effectiveClientId);
+  const ai = aiQ.state;
+
+  // Legacy Stats view (unchanged component).
+  const [statsY, statsM] = anchor.split('-').map(Number);
+  const statsClient = view === 'stats' ? effectiveClientId : null;
+  const { stats } = useCalendarStats(statsClient, statsM, statsY);
+  const { postsByDate } = useCalendarPosts(statsClient, statsM, statsY, '');
+
+  const refresh = useCallback(() => {
+    qc.invalidateQueries({ queryKey: ['calendar-feed'] });
+    qc.invalidateQueries({ queryKey: ['calendar-backlog'] });
+  }, [qc]);
+
+  // ── UI state ───────────────────────────────────────────────────────────
+  const [error, setError] = useState('');
+  const [undo, setUndo] = useState(null);
+  const [composer, setComposer] = useState({ open: false, prefill: {} });
+  const [detail, setDetail] = useState({ item: null, tab: 'preview' });
+  const [menu, setMenu] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+  const [share, setShare] = useState({ open: false, post: null });
+  const [plan, setPlan] = useState({ open: false, dates: [] });
+  const [gaps, setGaps] = useState(null);
+  const [aiMenu, setAiMenu] = useState(false);
+  const [legacy, setLegacy] = useState(null);
+  const [activeDrag, setActiveDrag] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const undoTimer = useRef(null);
+
+  const showUndo = (u) => {
+    clearTimeout(undoTimer.current);
+    setUndo(u);
+    undoTimer.current = setTimeout(() => setUndo(null), 8000);
+  };
+  useEffect(() => () => clearTimeout(undoTimer.current), []);
+
+  // ── Navigation ─────────────────────────────────────────────────────────
+  const goToday = useCallback(() => setAnchor(today), [today]);
+  const go = useCallback((dir) => setAnchor((a) => shiftAnchor(view === 'stats' ? 'month' : view, a, dir)), [view]);
+
+  const dialogOpen = composer.open || !!detail.item || !!menu || !!confirm || share.open || plan.open || filtersOpen || !!legacy;
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || dialogOpen || activeDrag) return;
+      if (e.target?.closest?.('[role="dialog"]')) return;
+      const k = e.key.toLowerCase();
+      if (k === 't') { e.preventDefault(); goToday(); } else if (k === 'd') setView('day');
+      else if (k === 'w') setView('week');
+      else if (k === 'm') setView('month');
+      else if (k === 'l') setView('list');
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [dialogOpen, activeDrag, goToday, go, setView]);
+
+  const swipe = useSwipeable({ onSwipedLeft: () => go(1), onSwipedRight: () => go(-1), delta: 60, preventScrollOnSwipe: false });
+
+  // ── Moving posts ───────────────────────────────────────────────────────
+  const callMove = (source, iso) => (source.type === 'unified'
+    ? composerAPI.posts.reschedule(source.id, iso)
+    : calendarAPI.reschedule(source.id, { scheduled_at: iso }));
+
+  const moveItem = useCallback(async (item, target, { allowUndo = true } = {}) => {
+    const iso = target.toISOString();
+    const key = feedQ.queryKey;
+    const snapshot = qc.getQueryData(key);
+    const sk = sourceKey(item);
+    qc.setQueryData(key, (old) => (old ? {
+      ...old,
+      items: old.items.map((i) => (i.kind !== 'occurrence' && sourceKey(i) === sk ? { ...i, start: iso, scheduled_at: iso } : i)),
+    } : old));
+    setError('');
+    try {
+      await callMove(item.source, iso);
+      const prev = item.scheduled_at || item.start;
+      if (allowUndo) {
+        const canUndo = prev && new Date(prev) > new Date();
+        showUndo({
+          message: `Moved to ${fmtDayTime(target, tz)}`,
+          revert: canUndo ? () => moveItem({ ...item, start: iso, scheduled_at: iso }, new Date(prev), { allowUndo: false }) : null,
+        });
+      } else {
+        setUndo(null);
+      }
+      qc.invalidateQueries({ queryKey: ['calendar-feed'] });
+    } catch (err) {
+      qc.setQueryData(key, snapshot);
+      setError(apiError(err, 'The post could not be moved.'));
     }
-    if (['month', 'list', 'stats'].includes(queryView) && queryView !== view) {
-      setView(queryView);
+  }, [feedQ.queryKey, qc, tz]); // eslint-disable-line
+
+  const scheduleIdea = async (idea, target) => {
+    setError('');
+    try {
+      await callMove(idea.source, target.toISOString());
+      showUndo({ message: `Planned for ${fmtDayTime(target, tz)}`, revert: null });
+      refresh();
+    } catch (err) {
+      setError(apiError(err, 'The idea could not be planned.'));
     }
-  }, [parsedClientId, queryView, clientId, view]);
+  };
 
-  // Drawer state
-  const [detailPost,   setDetailPost]   = useState(null);
-  const [detailOpen,   setDetailOpen]   = useState(false);
-  const [formOpen,     setFormOpen]     = useState(false);
-  const [formDate,     setFormDate]     = useState(null);
-  const [editingPost,  setEditingPost]  = useState(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
+    useSensor(KeyboardSensor, {
+      keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] },
+      coordinateGetter: (event, { currentCoordinates: c }) => {
+        const cell = document.querySelector('.cal-daycell') || document.querySelector('.cal-time__col');
+        const w = cell?.getBoundingClientRect().width || 40;
+        const h = document.querySelector('.cal-daycell') ? (cell?.getBoundingClientRect().height || 40) : SLOT_HEIGHT;
+        switch (event.code) {
+          case 'ArrowRight': return { ...c, x: c.x + w };
+          case 'ArrowLeft': return { ...c, x: c.x - w };
+          case 'ArrowDown': return { ...c, y: c.y + h };
+          case 'ArrowUp': return { ...c, y: c.y - h };
+          default: return undefined;
+        }
+      },
+    }),
+  );
+  const collision = useCallback((args) => {
+    const hits = pointerWithin(args);
+    return hits.length ? hits : rectIntersection(args);
+  }, []);
 
-  // Data hooks
-  const { postsByDate, loading: postsLoading, refetch: refetchPosts } =
-    useCalendarPosts(clientId, month, year, platform === 'all' ? '' : platform);
-  const { notesByDate } = useCalendarNotes(clientId, month, year);
-  const { stats }       = useCalendarStats(clientId, month, year);
-  const { upcoming }    = useUpcomingPosts(clientId);
-  const { creating, create, update, remove, reschedule } = useCreatePost();
-
-  function prevMonth() { setCurrentDate(d => subMonths(d, 1)); }
-  function nextMonth() { setCurrentDate(d => addMonths(d, 1)); }
-  function goToday()   { setCurrentDate(new Date(now.getFullYear(), now.getMonth(), 1)); }
-
-  function openPostDetail(post) { setDetailPost(post); setDetailOpen(true); }
-  function closeDetail()        { setDetailOpen(false); setTimeout(() => setDetailPost(null), 300); }
-
-  function openFormForDate(date) {
-    if (!isAdmin) return;
-    setEditingPost(null);
-    setFormDate(date);
-    setFormOpen(true);
-  }
-  function openFormForEdit(post) {
-    if (!isAdmin) return;
-    setEditingPost(post);
-    setFormDate(null);
-    setFormOpen(true);
-    setDetailOpen(false);
-  }
-  function closeForm() { setFormOpen(false); setTimeout(() => { setEditingPost(null); setFormDate(null); }, 300); }
-
-  async function handleSavePost(data, postId) {
-    let result;
-    if (postId) {
-      result = await update(postId, data);
-    } else {
-      if (!clientId) return { success: false, error: 'No user selected.' };
-      result = await create({ ...data, client: clientId });
+  const onDragEnd = ({ active, over }) => {
+    setActiveDrag(null);
+    if (!over) return;
+    const d = over.data.current;
+    const item = active.data.current?.item;
+    const idea = active.data.current?.idea;
+    let target;
+    if (d.h !== undefined) target = wallToDate(d.dayKey, d.h, d.mi, tz);
+    else {
+      const w = item?.start ? dateToWall(new Date(item.start), tz) : null;
+      target = wallToDate(d.dayKey, w ? w.h : 9, w ? w.mi : 0, tz);
     }
-    if (result.success) {
-      closeForm();
-      refetchPosts();
+    if (item?.start && Math.abs(new Date(item.start) - target) < 60_000) return;
+    if (target <= new Date()) {
+      setError('That time has already passed. Drop the post on a time in the future.');
+      return;
     }
-    return result;
-  }
+    if (item) moveItem(item, target);
+    else if (idea) scheduleIdea(idea, target);
+  };
 
-  async function handleDeletePost(postId) {
-    const r = await remove(postId);
-    if (r.success) { closeDetail(); refetchPosts(); }
-    else alert(r.error);
-  }
+  const announcements = {
+    onDragStart: ({ active }) => {
+      const it = active.data.current?.item;
+      return `Picked up ${it ? cardLabel(it, tz) : 'idea'}. Use the arrow keys to move, Space to drop, Escape to cancel.`;
+    },
+    onDragOver: ({ over }) => (over ? `Over ${describeDrop(over, tz)}.` : 'Not over a time slot.'),
+    onDragEnd: ({ over }) => (over ? `Dropped on ${describeDrop(over, tz)}.` : 'Dropped. Nothing moved.'),
+    onDragCancel: () => 'Moving cancelled. Nothing changed.',
+  };
 
-  async function handleReschedule(postId, datetime) {
-    const r = await reschedule(postId, datetime);
-    if (r.success) {
-      setDetailPost(r.post);
-      refetchPosts();
-    } else {
-      alert(r.error);
+  // ── Creating posts ─────────────────────────────────────────────────────
+  const singlePlatform = () => {
+    if (filters.platforms.length === 1) return filters.platforms[0];
+    const visible = channels.filter((c) => !hidden.includes(c.key));
+    return visible.length === 1 ? visible[0].platform : undefined;
+  };
+  const openComposer = (prefill = {}) => setComposer({ open: true, prefill });
+  const onCreate = (dayKey, h, mi, platform) => {
+    let hh = h; let mm = mi;
+    if (hh === null || hh === undefined) {
+      if (dayKey === today) { const w = dateToWall(new Date(), tz); hh = Math.min(23, w.h + 1); mm = 0; } else { hh = 9; mm = 0; }
     }
-  }
+    const at = wallToDate(dayKey, hh, mm, tz);
+    if (at <= new Date()) return;
+    openComposer({ scheduledAt: at.toISOString(), platform: platform || singlePlatform() });
+  };
 
-  // ── No client selected (admin only) ──
-  if (showClientSelector && !clientId) {
-    return (
-      <PageContainer width="full" style={{ minHeight: '100vh', overflowX: 'clip' }}>
-        <div style={{ maxWidth: 1480, margin: '0 auto' }}>
-          <PageHeader
-            title="Content Calendar"
-            subtitle="Plan, review, and measure your scheduled content."
-            actions={(
-              <select
-                value=""
-                onChange={e => {
-                  const nextClientId = e.target.value ? parseInt(e.target.value, 10) : null;
-                  setSelectedClientId(nextClientId);
-                  updateSearch({ client: nextClientId });
-                }}
-                style={adminClientSelectStyle}
-              >
-                <option value="">All Users</option>
-                {clients.map(c => <option key={c.id} value={c.id}>{c.company}</option>)}
-              </select>
-            )}
-          />
-          <div style={{ padding: 40, maxWidth: 500, margin: '60px auto', textAlign: 'center' }}>
-            <div style={{ fontSize: 48, marginBottom: 16 }}>📅</div>
-            <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 8 }}>Content Calendar</h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginBottom: 0 }}>
-              Select a user from the top-right dropdown to view their content calendar.
-            </p>
-          </div>
-        </div>
-      </PageContainer>
-    );
-  }
+  // ── Post actions ───────────────────────────────────────────────────────
+  const loadFull = async (item) => {
+    if (item.source.type === 'unified') {
+      const { data } = await composerAPI.posts.get(item.source.id);
+      return { text: data.content, title: data.title, platforms: data.target_platforms, tags: data.tags || [],
+        mediaUrl: (data.media_urls || []).find((u) => /^https?:/.test(u)) || '' };
+    }
+    const { data } = await calendarAPI.getPost(item.source.id);
+    return { text: [data.caption, data.hashtags].filter(Boolean).join('\n\n'), title: data.title,
+      platforms: [data.platform], tags: data.tags || [], mediaUrl: data.media_url || '', raw: data };
+  };
+
+  const onAction = async (action, item) => {
+    setError('');
+    try {
+      if (action === 'menu') setMenu(item);
+      else if (['preview', 'stats', 'comments'].includes(action)) setDetail({ item, tab: action });
+      else if (action === 'share') setShare({ open: true, post: item.kind === 'post' ? item : null });
+      else if (action === 'delete') setConfirm({ items: [item] });
+      else if (action === 'duplicate') {
+        const full = await loadFull(item);
+        setDetail({ item: null, tab: 'preview' });
+        openComposer({ ...full, clientId: item.client?.id, heading: 'Duplicate post' });
+      } else if (action === 'edit') {
+        if (item.source.type === 'unified') navigate(`${base}/composer/${item.source.id}`);
+        else {
+          const full = await loadFull(item);
+          setDetail({ item: null, tab: 'preview' });
+          setLegacy(full.raw);
+        }
+      } else if (action === 'retry') {
+        const r = await composerAPI.posts.publishNow(item.source.id);
+        toast.success(r.data?.status === 'pending_approval' ? 'Sent for approval' : 'Publishing again — check back in a minute');
+        refresh();
+      }
+    } catch (err) {
+      setError(apiError(err, 'That did not work. Please try again.'));
+    }
+  };
+
+  const deleteItems = async (list) => {
+    const seen = new Set();
+    let failed = 0;
+    for (const it of list) {
+      const k = sourceKey(it);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      try {
+        if (it.source.type === 'unified') await composerAPI.posts.delete(it.source.id);
+        else await calendarAPI.deletePost(it.source.id);
+      } catch { failed += 1; }
+    }
+    setConfirm(null);
+    setDetail({ item: null, tab: 'preview' });
+    if (failed) setError(`${failed} post${failed === 1 ? '' : 's'} could not be deleted (published posts can't be deleted here).`);
+    else toast.success(seen.size === 1 ? 'Post deleted' : `${seen.size} posts deleted`);
+    refresh();
+  };
+
+  const onBulk = async (action, list, arg) => {
+    if (action === 'delete') { setConfirm({ items: list }); return false; }
+    setBulkBusy(true); setError('');
+    let done = 0; let skipped = 0;
+    for (const it of list) {
+      try {
+        if (action === 'shift') {
+          if (!it.can_drag || !it.start) { skipped += 1; continue; }
+          const w = dateToWall(new Date(it.start), tz);
+          const target = wallToDate(addDays(w.key, arg), w.h, w.mi, tz);
+          if (target <= new Date()) { skipped += 1; continue; }
+          await callMove(it.source, target.toISOString());
+        } else if (action === 'duplicate') {
+          if (it.source.type === 'unified') await composerAPI.posts.duplicate(it.source.id);
+          else {
+            const { data } = await calendarAPI.getPost(it.source.id);
+            await calendarAPI.createPost({
+              client: data.client, platform: data.platform, post_type: data.post_type, status: 'draft',
+              title: data.title, caption: data.caption, hashtags: data.hashtags, media_url: data.media_url, tags: data.tags || [],
+            });
+          }
+        } else if (action === 'tag') {
+          if (it.source.type === 'unified') await composerAPI.posts.update(it.source.id, { tags: [arg] });
+          else await calendarAPI.patchPost(it.source.id, { tags: [arg] });
+        }
+        done += 1;
+      } catch { skipped += 1; }
+    }
+    setBulkBusy(false);
+    refresh();
+    const verb = { shift: 'Moved', duplicate: 'Duplicated', tag: 'Tagged' }[action];
+    if (skipped) setError(`${verb} ${done}. Skipped ${skipped} (published, in the past, or not allowed).`);
+    else toast.success(`${verb} ${done} post${done === 1 ? '' : 's'}`);
+    return true;
+  };
+
+  // ── AI helpers ─────────────────────────────────────────────────────────
+  const findGaps = async () => {
+    setAiMenu(false); setError('');
+    const r = viewRange(view === 'stats' ? 'month' : view, anchor);
+    const start = r.start < today ? today : r.start;
+    if (start > r.end) { setError('This range is in the past. Move forward to find gaps.'); return; }
+    try {
+      const res = await plannerAPI.findGaps({ client_id: effectiveClientId, start, end: r.end });
+      setGaps(res.data.gaps.filter((g) => g.empty).map((g) => g.date));
+    } catch (err) {
+      setError(apiError(err, 'Could not look for gaps.'));
+    }
+  };
+  const gapSet = useMemo(() => new Set(gaps || []), [gaps]);
+  const saveAI = async (patch) => {
+    try {
+      const r = await plannerAPI.ai.saveSettings(patch, { client_id: effectiveClientId });
+      qc.setQueryData(['calendar-ai', effectiveClientId], r.data);
+    } catch (err) {
+      setError(apiError(err, 'Could not save the AI setting.'));
+    }
+  };
+  const canChangeWorkspaceAI = ['superadmin', 'staff'].includes(user?.role)
+    || (user?.role === 'client' && user?.client_id === effectiveClientId);
+
+  // ── Render ─────────────────────────────────────────────────────────────
+  const range = viewRange(view === 'stats' ? 'list' : view, anchor);
+  const loading = feedQ.isLoading && !feed;
+  const noChannels = channelsQ.isSuccess && allChannels.length === 0;
+  const showCustomer = workspaces.length > 1;
+  const activeFilters = filters.statuses.length + filters.platforms.length + filters.tags.length + (filters.createdBy ? 1 : 0);
+
+  const sidebar = (
+    <ChannelSidebar
+      workspaces={workspaces} clientId={clientId} onClient={pickClient} showCustomer={showCustomer}
+      channels={channels} hidden={hidden} onToggleChannel={toggleChannel}
+      filters={filters} onFilters={setFilters} creators={creators}
+      ai={effectiveClientId ? ai : null} onAISettings={saveAI} canChangeWorkspaceAI={canChangeWorkspaceAI}
+      collapsed={!mobile && collapsed} onCollapse={mobile ? undefined : setCollapsed}
+    >
+      <BacklogPanel items={backlogQ.data?.items || []} loading={backlogQ.isLoading} draggable={!mobile}
+        onOpen={async (idea) => {
+          try {
+            const full = await loadFull({ source: idea.source });
+            openComposer({ ...full, clientId: idea.client?.id, heading: 'Plan this idea' });
+          } catch (err) { setError(apiError(err)); }
+        }} />
+    </ChannelSidebar>
+  );
+
+  const days = view === 'day' ? [anchor] : view === 'week' ? Array.from({ length: 7 }, (_, i) => addDays(range.start, i)) : [];
+  const dragItem = activeDrag?.item;
 
   return (
-    <PageContainer width="full" style={{ minHeight: '100vh', overflowX: 'clip' }}>
-      <div style={{
-        maxWidth: isEmbedded ? '100%' : 1480,
-        margin: isEmbedded ? '0' : '0 auto',
-      }}>
-        <PageHeader
-          title="Content Calendar"
-          subtitle="Plan, review, and measure your scheduled content."
-          actions={showClientSelector ? (
-            <select
-              value={clientId || ''}
-              onChange={e => {
-                const nextClientId = e.target.value ? parseInt(e.target.value, 10) : null;
-                setSelectedClientId(nextClientId);
-                updateSearch({ client: nextClientId });
-              }}
-              style={adminClientSelectStyle}
-            >
-              <option value="">All Users</option>
-              {clients.map(c => <option key={c.id} value={c.id}>{c.company}</option>)}
-            </select>
-          ) : null}
-        />
-
-        {/* Top bar */}
-        <div className="calendar-toolbar" style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: 12,
-          marginBottom: 20,
-          flexWrap: 'wrap',
-          width: '100%',
-        }}>
-        {/* Month nav */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          flexWrap: 'wrap',
-          flex: '1 1 260px',
-          minWidth: 0,
-        }}>
-          <button onClick={prevMonth} style={navBtnStyle}><ChevronLeft size={16} /></button>
-          <div style={{
-            fontWeight: 800,
-            fontSize: 18,
-            color: 'var(--text-primary)',
-            minWidth: isEmbedded ? 140 : 160,
-            textAlign: 'center',
-          }}>
-            {format(currentDate, 'MMMM yyyy')}
-          </div>
-          <button onClick={nextMonth} style={navBtnStyle}><ChevronRight size={16} /></button>
-          <button onClick={goToday} style={{
-            padding: '6px 12px', borderRadius: 8, background: 'var(--surface-page)',
-            border: '1px solid var(--border-default)', cursor: 'pointer', fontSize: 12,
-            fontWeight: 600, color: 'var(--text-secondary)',
-          }}>Today</button>
-        </div>
-
-        {/* Platform filter */}
-        <div style={{
-          display: 'flex',
-          gap: 6,
-          flexWrap: 'wrap',
-          flex: '999 1 420px',
-          minWidth: 0,
-        }}>
-          {[{ key: 'all', label: 'All', color: '#00d7ff' },
-            ...PLATFORM_LIST.map(k => ({ key: k, ...PLATFORMS[k] }))
-          ].map(p => (
-            <button
-              key={p.key}
-              onClick={() => setPlatform(p.key)}
-              style={{
-                padding: '5px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600,
-                cursor: 'pointer', transition: 'all 0.15s',
-                background: platform === p.key ? '#00d7ff' : '#fff',
-                color:      platform === p.key ? '#fff' : 'var(--text-secondary)',
-                border:     platform === p.key
-                  ? '1px solid #00d7ff'
-                  : '1px solid var(--border-default)',
-              }}
-            >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                {p.key === 'all' ? null : <SocialPlatformIcon platform={p.key} size={14} />}
-                {p.label?.split(' ')[0] || 'All'}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        {/* Right: Schedule + View Toggle */}
-        <div style={{
-          marginLeft: isEmbedded ? 0 : 'auto',
-          display: 'flex',
-          gap: 8,
-          flexWrap: 'wrap',
-          justifyContent: isEmbedded ? 'flex-start' : 'flex-end',
-          flex: '1 1 260px',
-          minWidth: 0,
-        }}>
-          {isAdmin && (
-            <button
-              onClick={() => openFormForDate(new Date())}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 6,
-                padding: '8px 16px', borderRadius: 8,
-                background: '#00d7ff', color: 'var(--text-primary)',
-                border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <Plus size={16} /> Schedule Post
-            </button>
-          )}
-          <div style={{
-            display: 'flex', border: '1px solid var(--border-default)',
-            borderRadius: 8, overflow: 'hidden',
-            flexWrap: 'wrap',
-            maxWidth: '100%',
-          }}>
-            {VIEWS.map(v => (
-              <button
-                key={v.key}
-                onClick={() => {
-                  setView(v.key);
-                  updateSearch({ view: v.key, client: clientId });
-                }}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 5,
-                  padding: '7px 14px', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600,
-                  background: view === v.key ? '#00d7ff' : '#fff',
-                  color:      view === v.key ? '#fff'   : 'var(--text-secondary)',
-                  transition: 'all 0.15s',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {v.icon} {v.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        </div>
-
-        {/* Loading state */}
-        {postsLoading && (
-          <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-tertiary)', fontSize: 14 }}>
-            Loading calendar…
+    <PageContainer width="full">
+      <PageHeader
+        title="Content Calendar"
+        subtitle="Plan, move and review every post in one place."
+        actions={(
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {mobile && (
+              <Button variant="secondary" size="sm" icon={SlidersHorizontal} onClick={() => setFiltersOpen(true)}>
+                Filters{activeFilters ? ` (${activeFilters})` : ''}
+              </Button>
+            )}
+            <Button size="sm" icon={Plus} onClick={() => onCreate(anchor < today ? today : anchor, null, null)}>New post</Button>
           </div>
         )}
+      />
+      <DndContext sensors={sensors} collisionDetection={collision} accessibility={{ announcements }}
+        onDragStart={({ active }) => setActiveDrag(active.data.current || {})}
+        onDragCancel={() => setActiveDrag(null)} onDragEnd={onDragEnd}>
+        <div className={`cal-shell${!mobile && collapsed ? ' cal-shell--collapsed' : ''}`}>
+          <div className="cal-main">
+            <CalendarToolbar
+              view={view} onView={setView} title={titleFor(view === 'stats' ? 'month' : view, anchor)} anchor={anchor}
+              onPickDate={setAnchor} onToday={goToday} onPrev={() => go(-1)} onNext={() => go(1)} timezone={tz}
+            >
+              {aiQ.enabled && (
+                <div style={{ position: 'relative' }}>
+                  <Button variant="secondary" size="sm" icon={Sparkles} aria-haspopup="menu" aria-expanded={aiMenu}
+                    onClick={() => setAiMenu((v) => !v)}>AI</Button>
+                  {aiMenu && (
+                    <div role="menu" style={{ position: 'absolute', right: 0, top: 36, zIndex: 'var(--z-popover)', background: 'var(--surface-elevated)',
+                      border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-lg)', minWidth: 200, padding: 4 }}>
+                      <button type="button" role="menuitem" className="cal-chip" style={{ width: '100%', border: 0, borderRadius: 'var(--radius-sm)', padding: 8 }}
+                        onClick={() => { setAiMenu(false); setPlan({ open: true, dates: [] }); }}>
+                        <Sparkles size={13} aria-hidden="true" /> Plan my week
+                      </button>
+                      <button type="button" role="menuitem" className="cal-chip" style={{ width: '100%', border: 0, borderRadius: 'var(--radius-sm)', padding: 8 }}
+                        onClick={findGaps}>
+                        <Search size={13} aria-hidden="true" /> Find gaps
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+              <Button variant="secondary" size="sm" icon={Share2} disabled={!effectiveClientId}
+                title={effectiveClientId ? 'Share with your customer' : 'Pick a customer first'}
+                onClick={() => setShare({ open: true, post: null })}>Share</Button>
+            </CalendarToolbar>
 
-        {/* ── MONTH VIEW ── */}
-        {!postsLoading && view === 'month' && (
-          <div className="cal-fade">
-            <CalendarGrid
-              month={month} year={year}
-              postsByDate={postsByDate}
-              notesByDate={notesByDate}
-              onDayClick={openFormForDate}
-              onPostClick={openPostDetail}
-              selectedPlatform={platform}
-            />
-          </div>
-        )}
-
-        {/* ── LIST VIEW ── */}
-        {!postsLoading && view === 'list' && (
-          <div className="cal-fade">
-          {/* Upcoming strip */}
-          {upcoming.length > 0 && (
-            <div style={{
-              background: 'var(--surface-card)', borderRadius: 12, border: '1px solid var(--border-default)',
-              padding: '16px 20px', marginBottom: 20,
-            }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 12 }}>
-                📅 Coming up this week
-              </div>
-              <UpcomingPosts posts={upcoming} />
+            <div className="cal-legend" aria-label="Status legend">
+              {STATUS_KEYS.map((s) => (
+                <span key={s} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--text-secondary)' }}>
+                  <StatusPill status={s} />{feed?.counts?.[s] ? feed.counts[s] : ''}
+                </span>
+              ))}
             </div>
+
+            {error && <Alert variant="danger" onClose={() => setError('')}>{error}</Alert>}
+            {feed?.truncated && <Alert variant="warning">Too many posts to show at once. Use the filters or a shorter view.</Alert>}
+            {gaps && (
+              <Alert variant={gaps.length ? 'warning' : 'success'} onClose={() => setGaps(null)}>
+                {gaps.length ? (
+                  <span>
+                    {gaps.length} day{gaps.length === 1 ? '' : 's'} with nothing planned (outlined).{' '}
+                    <Button size="sm" variant="secondary" onClick={() => setPlan({ open: true, dates: gaps })}>Plan these days</Button>
+                  </span>
+                ) : 'No gaps: every day in this range has something planned.'}
+              </Alert>
+            )}
+            {feedQ.isError && <Alert variant="danger">{apiError(feedQ.error, 'Could not load the calendar.')}</Alert>}
+
+            {noChannels && postCount === 0 && !loading ? (
+              <EmptyState icon={Plug} title="Connect a channel"
+                description="Connect Facebook, Instagram, LinkedIn or another network to start planning posts."
+                action={<Button onClick={() => navigate(isAdminArea ? '/admin/clients' : '/dashboard/settings')}>Connect a channel</Button>} />
+            ) : loading ? (
+              <div aria-busy="true" aria-label="Loading calendar">
+                <Skeleton variant="rect" height={36} style={{ marginBottom: 8 }} />
+                <Skeleton variant="rect" height={420} />
+              </div>
+            ) : (
+              <>
+                {postCount === 0 && view !== 'list' && view !== 'stats' && (
+                  <p style={{ fontSize: 13, color: 'var(--text-tertiary)', margin: 0 }}>
+                    Nothing planned here yet. Click an empty slot or press “New post”.
+                  </p>
+                )}
+                {view === 'month' && (
+                  <MonthView anchor={anchor} tz={tz} today={today} itemsByDay={itemsByDay} onOpen={(it) => setDetail({ item: it, tab: 'preview' })}
+                    onAction={onAction} onCreate={(d) => onCreate(d, null, null)} gapDays={gapSet}
+                    onShowDay={(d) => { setAnchor(d); setView('day'); }} maxItems={mobile ? 2 : 3} />
+                )}
+                {(view === 'week' || view === 'day') && (
+                  <div {...(view === 'day' ? swipe : {})}>
+                    <TimeGridView days={days} tz={tz} today={today} now={now} itemsByDay={itemsByDay}
+                      slots={feed?.slots || []} onOpen={(it) => setDetail({ item: it, tab: 'preview' })} onAction={onAction}
+                      onCreate={onCreate} className={view === 'week' ? 'cal-week' : ''} />
+                  </div>
+                )}
+                {view === 'list' && (postCount === 0 && !items.length ? (
+                  <EmptyState icon={CalendarDays} title="Create your first post"
+                    description={`Nothing planned for ${keyLabel(anchor, { month: 'long', year: 'numeric' })} yet.`}
+                    action={<Button icon={Plus} onClick={() => onCreate(anchor < today ? today : anchor, null, null)}>New post</Button>} />
+                ) : (
+                  <AgendaView itemsByDay={itemsByDay} tz={tz} today={today} onOpen={(it) => setDetail({ item: it, tab: 'preview' })}
+                    onAction={onAction} onBulk={onBulk} busy={bulkBusy} />
+                ))}
+                {view === 'stats' && (effectiveClientId ? (
+                  <CalendarStats stats={stats} month={statsM} year={statsY} postsByDate={postsByDate} />
+                ) : (
+                  <EmptyState icon={CalendarDays} title="Pick a customer" description="Stats are shown for one customer at a time." />
+                ))}
+              </>
+            )}
+          </div>
+          {!mobile && sidebar}
+        </div>
+        <DragOverlay dropAnimation={null}>
+          {dragItem ? (
+            <div className="cal-card--overlay"><PostCard item={dragItem} tz={tz} showActions={false} /></div>
+          ) : activeDrag?.idea ? (
+            <div className="cal-idea" style={{ width: 220 }}>{activeDrag.idea.title || activeDrag.idea.text_preview}</div>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
+
+      {mobile && (
+        <Drawer open={filtersOpen} onClose={() => setFiltersOpen(false)} side="bottom" title="Channels and filters"
+          height={Math.round((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.85)}>
+          {sidebar}
+        </Drawer>
+      )}
+
+      {undo && (
+        <div className="cal-undo" role="status">
+          <span>{undo.message}</span>
+          {undo.revert && (
+            <Button size="sm" variant="secondary" onClick={() => { const r = undo.revert; setUndo(null); r(); }}>Undo</Button>
           )}
+          <button type="button" className="cal-iconbtn cal-iconbtn--ghost" aria-label="Dismiss" onClick={() => setUndo(null)}>×</button>
+        </div>
+      )}
 
-          <ListView
-            postsByDate={postsByDate}
-            onPostClick={openPostDetail}
-            onEditPost={openFormForEdit}
-            onDeletePost={handleDeletePost}
-            onReschedule={handleReschedule}
-            isAdmin={isAdmin}
-            month={month}
-            year={year}
-          />
+      <ComposerDrawer open={composer.open} onClose={() => setComposer({ open: false, prefill: {} })}
+        clientId={effectiveClientId} workspaces={workspaces} channels={allChannels} tz={tz} prefill={composer.prefill}
+        ai={ai} editorBase={`${base}/composer`}
+        onSaved={(post, message) => { toast.success(message); refresh(); }} />
+
+      <PostDetailDrawer item={detail.item} tz={tz} open={!!detail.item} initialTab={detail.tab}
+        onClose={() => setDetail({ item: null, tab: 'preview' })} onAction={onAction} />
+
+      <PostActionsSheet item={menu} open={!!menu} onClose={() => setMenu(null)} onAction={onAction} />
+
+      <Modal open={!!confirm} onClose={() => setConfirm(null)} size="sm"
+        title={confirm?.items?.length > 1 ? `Delete ${new Set(confirm.items.map(sourceKey)).size} posts?` : 'Delete this post?'}
+        description="This can't be undone. Posts on several channels are deleted on all of them."
+        footer={(
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', width: '100%' }}>
+            <Button variant="ghost" onClick={() => setConfirm(null)}>Cancel</Button>
+            <Button variant="danger" onClick={() => deleteItems(confirm.items)}>Delete</Button>
           </div>
-        )}
+        )}>
+        <p style={{ margin: 0, fontSize: 13 }}>{confirm?.items?.[0]?.text_preview}</p>
+      </Modal>
 
-        {/* ── STATS VIEW ── */}
-        {!postsLoading && view === 'stats' && (
-          <div className="cal-fade">
-            <CalendarStats stats={stats} month={month} year={year} postsByDate={postsByDate} />
-          </div>
-        )}
+      <ShareLinkModal open={share.open} onClose={() => setShare({ open: false, post: null })}
+        clientId={effectiveClientId} range={range} post={share.post} />
 
-        {/* ── Post Detail Drawer ── */}
-        <PostDrawer
-          post={detailPost}
-          isOpen={detailOpen}
-          onClose={closeDetail}
-          onEdit={openFormForEdit}
-          onDelete={handleDeletePost}
-          onReschedule={handleReschedule}
-        />
+      {aiQ.enabled && (
+        <PlanWeekModal open={plan.open} onClose={() => setPlan({ open: false, dates: [] })} clientId={effectiveClientId}
+          channels={allChannels} tz={tz} dates={plan.dates}
+          onAdded={(ids) => { toast.success(`${ids.length} draft${ids.length === 1 ? '' : 's'} added`); setGaps(null); refresh(); }} />
+      )}
 
-        {/* ── Post Form Drawer ── */}
-        <PostFormDrawer
-          date={formDate}
-          post={editingPost}
-          isOpen={formOpen}
-          onClose={closeForm}
-          onSave={handleSavePost}
-          clientId={clientId}
-          readOnly={!isAdmin}
-        />
-      </div>
+      {legacy && <PostFormDrawer date={null} post={legacy} isOpen={!!legacy} clientId={legacy?.client}
+        onClose={() => setLegacy(null)}
+        onSave={async (data, postId) => {
+          try {
+            await calendarAPI.updatePost(postId, data);
+            setLegacy(null); refresh();
+            return { success: true };
+          } catch (err) {
+            return { success: false, error: apiError(err) };
+          }
+        }} />}
     </PageContainer>
   );
 }
-
-const navBtnStyle = {
-  width: 32, height: 32, borderRadius: '50%',
-  background: 'var(--surface-card)', border: '1px solid var(--border-default)',
-  cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-  color: 'var(--text-secondary)', transition: 'background 0.15s',
-};
-
-const adminClientSelectStyle = {
-  padding: '8px 14px',
-  borderRadius: 10,
-  border: '1.5px solid var(--border-default)',
-  fontSize: 13,
-  color: 'var(--text-primary)',
-  background: 'var(--surface-card)',
-  outline: 'none',
-  minWidth: 200,
-  fontWeight: 600,
-};

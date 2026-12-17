@@ -241,6 +241,52 @@ class UnifiedPostViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         return Response(UnifiedPostSerializer(post).data)
 
     @action(detail=True, methods=['post'])
+    def reschedule(self, request, pk=None):
+        """Move a post to another time from the calendar (drag and drop).
+
+        Same validation as `schedule` (ISO 8601, in the future, processing
+        not paused) plus: published / publishing / queued / partially
+        published / cancelled posts can't move. A draft stays a draft and a
+        post waiting for approval keeps waiting; a scheduled or failed post
+        becomes scheduled.
+        """
+        post = self.get_object()
+        paused = self._processing_paused_response(post.client)
+        if paused is not None:
+            return paused
+        if post.status not in ('draft', 'pending_approval', 'scheduled', 'failed'):
+            return Response(
+                {'detail': f'A {post.status.replace("_", " ")} post can\'t be moved.', 'code': 'not_movable'},
+                status=400,
+            )
+        from django.utils.dateparse import parse_datetime
+        raw = request.data.get('scheduled_at')
+        dt = parse_datetime(str(raw)) if raw else None
+        if dt is None:
+            return Response({'detail': 'scheduled_at is required (ISO 8601 datetime)'}, status=400)
+        if timezone.is_naive(dt):
+            dt = timezone.make_aware(dt, timezone.get_current_timezone())
+        if dt <= timezone.now():
+            return Response({'detail': 'Pick a time in the future.', 'code': 'in_past'}, status=400)
+        previous = post.scheduled_at
+        post.scheduled_at = dt
+        fields = ['scheduled_at', 'updated_at']
+        if post.status == 'failed':
+            post.status = 'scheduled'
+            fields.append('status')
+        post.save(update_fields=fields)
+        log_activity_for_request(
+            request, post.client,
+            action_type='post_rescheduled',
+            description=f'Moved post to {dt.isoformat()}',
+            target_object_type='UnifiedPost',
+            target_object_id=post.id,
+            metadata={'from': previous.isoformat() if previous else None, 'to': dt.isoformat()},
+            is_reversible=True,
+        )
+        return Response(UnifiedPostSerializer(post).data)
+
+    @action(detail=True, methods=['post'])
     def cancel(self, request, pk=None):
         post = self.get_object()
         if post.status in ('published', 'cancelled'):

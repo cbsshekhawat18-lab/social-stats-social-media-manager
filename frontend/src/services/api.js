@@ -392,6 +392,7 @@ export const calendarAPI = {
   getPost:      (id)       => api.get(`/calendar/posts/${id}/`),
   createPost:   (data)     => api.post('/calendar/posts/', data),
   updatePost:   (id, data) => api.put(`/calendar/posts/${id}/`, data),
+  patchPost:    (id, data) => api.patch(`/calendar/posts/${id}/`, data),
   deletePost:   (id)       => api.delete(`/calendar/posts/${id}/`),
   reschedule:   (id, data) => api.post(`/calendar/posts/${id}/reschedule/`, data),
   getUpcoming:  (params)   => api.get('/calendar/posts/upcoming/',      { params }),
@@ -660,6 +661,7 @@ export const composerAPI = {
     delete:      (id)       => api.delete(`/composer/posts/${id}/`),
     publishNow:  (id)       => api.post(`/composer/posts/${id}/publish_now/`),
     schedule:    (id, scheduled_at) => api.post(`/composer/posts/${id}/schedule/`, { scheduled_at }),
+    reschedule:  (id, scheduled_at) => api.post(`/composer/posts/${id}/reschedule/`, { scheduled_at }),
     cancel:      (id)       => api.post(`/composer/posts/${id}/cancel/`),
     duplicate:   (id)       => api.post(`/composer/posts/${id}/duplicate/`),
     approve:     (id)       => api.post(`/composer/posts/${id}/approve/`),
@@ -688,6 +690,39 @@ export const composerAPI = {
     resume:      (id)       => api.post(`/composer/queues/${id}/resume/`),
   },
   preflight:     (data)     => api.post('/composer/preflight/', data),
+};
+
+// ── Content calendar planner (one feed, share links, comments, optional AI) ──
+// `ws` = { client_id } when a workspace is picked, otherwise undefined.
+export const plannerAPI = {
+  feed:        (params, config) => api.get('/calendar/feed/', { params, ...config }),
+  backlog:     (ws)       => api.get('/calendar/backlog/', { params: ws }),
+  channels:    (ws)       => api.get('/calendar/channels/', { params: ws }),
+  bestTimes:   (params)   => api.get('/calendar/best-times/', { params }),
+  nextSlot:    (params)   => api.get('/calendar/next-slot/', { params }),
+  findGaps:    (params)   => api.get('/calendar/find-gaps/', { params }),
+  shareLinks: {
+    list:      (ws)       => api.get('/calendar/share-links/', { params: ws }),
+    create:    (data)     => api.post('/calendar/share-links/', data),
+    revoke:    (id)       => api.post(`/calendar/share-links/${id}/revoke/`),
+  },
+  comments: {
+    list:      (post_type, post_id) => api.get('/calendar/comments/', { params: { post_type, post_id } }),
+    add:       (data)     => api.post('/calendar/comments/', data),
+    remove:    (id)       => api.delete(`/calendar/comments/${id}/`),
+  },
+  ai: {
+    settings:     (ws)          => api.get('/calendar/ai/settings/', { params: ws }),
+    saveSettings: (data, ws)    => api.put('/calendar/ai/settings/', data, { params: ws }),
+    assist:       (data, config) => api.post('/calendar/ai/assist/', data, config),
+    autocomplete: (data, config) => api.post('/calendar/ai/autocomplete/', data, config),
+    planWeek:     (data, config) => api.post('/calendar/ai/plan-week/', data, config),
+    addDrafts:    (data)        => api.post('/calendar/ai/add-drafts/', data),
+  },
+  public: {
+    get:       (token)        => publicApi.get(`/public/calendar-share/${encodeURIComponent(token)}/`),
+    feedback:  (token, data)  => publicApi.post(`/public/calendar-share/${encodeURIComponent(token)}/feedback/`, data),
+  },
 };
 
 // ── Unified Inbox ──────────────────────────────────────

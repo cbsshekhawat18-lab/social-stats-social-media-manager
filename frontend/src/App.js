@@ -144,7 +144,7 @@ function AdminLayout() {
       <Suspense fallback={<LazyFallback />}>
         <Routes>
           {/* Default → analytics module */}
-          <Route index element={<Navigate to="analytics" replace />} />
+          <Route index element={<Navigate to="/admin/analytics" replace />} />
 
           {/* Modules */}
           <Route path="analytics/*" element={<AnalyticsModule isAdmin />} />
@@ -200,7 +200,8 @@ function AdminLayout() {
           <Route path="onboarding" element={<Navigate to="/admin" replace />} />
 
           {/* Catch-all → analytics */}
-          <Route path="*" element={<Navigate to="analytics" replace />} />
+          {/* Unknown paths: absolute redirect (a relative one appended to the bad URL forever). */}
+          <Route path="*" element={<Navigate to="/admin/analytics" replace />} />
         </Routes>
       </Suspense>
     </AppShell>
@@ -228,7 +229,7 @@ function ClientLayout() {
     <AppShell isAdmin={false}>
       <Suspense fallback={<LazyFallback />}>
         <Routes>
-          <Route index element={<Navigate to="analytics" replace />} />
+          <Route index element={<Navigate to="/dashboard/analytics" replace />} />
 
           <Route path="analytics/*" element={<AnalyticsModule clientId={user?.client_id} />} />
           <Route path="messaging/*" element={<MessagingModule />} />
@@ -253,7 +254,7 @@ function ClientLayout() {
           <Route path="whatsapp/campaigns"  element={<Navigate to="/dashboard/messaging/campaigns" replace />} />
           <Route path="whatsapp/settings"   element={<Navigate to="/dashboard/messaging/account" replace />} />
 
-          <Route path="*" element={<Navigate to="analytics" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard/analytics" replace />} />
         </Routes>
       </Suspense>
     </AppShell>
@@ -280,9 +281,9 @@ function AgencyLayout() {
     <AppShell isAdmin={false}>
       <Suspense fallback={<LazyFallback />}>
         <Routes>
-          <Route index element={<Navigate to="marketplace-profile" replace />} />
+          <Route index element={<Navigate to="/agency/marketplace-profile" replace />} />
           <Route path="marketplace-profile" element={<AgencyMarketplaceProfilePage />} />
-          <Route path="*" element={<Navigate to="marketplace-profile" replace />} />
+          <Route path="*" element={<Navigate to="/agency/marketplace-profile" replace />} />
         </Routes>
       </Suspense>
     </AppShell>

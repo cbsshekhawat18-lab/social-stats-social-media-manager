@@ -7,17 +7,17 @@
  *  Released under the MIT License — see LICENSE. Keep this notice.
  * ========================================================================== */
 import { useEffect, useState } from 'react';
-import { CheckCircle2, AlertCircle, Copy, Eye, EyeOff, Loader2, RefreshCw, Trash2 } from 'lucide-react';
+import { Copy, RefreshCw, Trash2 } from 'lucide-react';
 
 import PageHeader from '../components/layout/PageHeader';
+import PageContainer from '../components/layout/PageContainer';
+import Alert from '../components/ui/Alert';
+import Badge from '../components/ui/Badge';
+import Button from '../components/ui/Button';
+import Card from '../components/ui/Card';
+import Input from '../components/ui/Input';
 import { useWhatsAppAccount } from '../hooks/useWhatsApp';
 import { whatsappAPI } from '../services/api';
-
-const COLORS = {
-  primary: '#00CCF5', primaryD: '#00A8D8',
-  border: 'var(--border-default)', text: 'var(--text-primary)', muted: 'var(--text-secondary)',
-  success: '#10b981', danger: '#dc2626',
-};
 
 // Shown until /whatsapp/providers/ answers (and if it can't be reached).
 const FALLBACK_PROVIDERS = [
@@ -77,7 +77,6 @@ export default function WhatsAppSettingsPage() {
   const [testResult, setTestResult] = useState(null);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState('');
-  const [showToken, setShowToken] = useState(false);
   const [rotating, setRotating] = useState(false);
 
   useEffect(() => {
@@ -207,38 +206,35 @@ export default function WhatsAppSettingsPage() {
   }
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer width="sm">
       <PageHeader
         title="WhatsApp Settings"
         subtitle="Connect the WhatsApp Business provider you use, with your own credentials"
       />
 
-      <div style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 720 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
         {/* Provider + credentials */}
-        <section style={card}>
-          <header style={cardHeader}>
-            <h3 style={cardTitle}>WhatsApp provider</h3>
-            {account && (
-              <span style={{ ...pill, background: '#dcfce7', color: '#15803d' }}>
-                <CheckCircle2 size={12} /> Connected{account.provider_label ? ` · ${account.provider_label}` : ''}
-              </span>
-            )}
-          </header>
-
-          <div style={cardBody}>
-            <div role="radiogroup" aria-label="WhatsApp provider" style={{ display: 'grid', gap: 8, marginBottom: 16 }}>
+        <Card>
+          <Card.Header
+            title="WhatsApp provider"
+            action={account ? (
+              <Badge variant="success" dot>Connected{account.provider_label ? ` · ${account.provider_label}` : ''}</Badge>
+            ) : null}
+          />
+          <Card.Body style={stack}>
+            <div role="radiogroup" aria-label="WhatsApp provider" style={{ display: 'grid', gap: 8 }}>
               {providers.map((p) => {
                 const active = p.key === form.provider;
                 return (
-                  <label key={p.key} style={{ ...providerCard, borderColor: active ? COLORS.primary : COLORS.border, background: active ? 'rgba(0,204,245,0.06)' : 'transparent' }}>
+                  <label key={p.key} style={{ ...providerCard, ...(active ? providerCardActive : null) }}>
                     <input
                       type="radio" name="wa-provider" value={p.key} checked={active}
-                      onChange={() => pickProvider(p.key)} style={{ marginTop: 3 }}
+                      onChange={() => pickProvider(p.key)} style={{ marginTop: 3, accentColor: 'var(--brand-primary)' }}
                     />
                     <span>
-                      <span style={{ display: 'block', fontWeight: 600, fontSize: 14, color: COLORS.text }}>{p.label}</span>
-                      <span style={{ display: 'block', fontSize: 12, color: COLORS.muted, marginTop: 2 }}>{p.description}</span>
+                      <span style={{ display: 'block', fontWeight: 600, fontSize: 14, color: 'var(--text-primary)' }}>{p.label}</span>
+                      <span style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{p.description}</span>
                     </span>
                   </label>
                 );
@@ -246,112 +242,100 @@ export default function WhatsAppSettingsPage() {
             </div>
 
             {mustReenterKey && (
-              <div style={{ ...errorBox, marginTop: 0, marginBottom: 12, background: '#fffbeb', color: '#92400e', borderColor: '#fde68a' }}>
-                <AlertCircle size={14} />
-                <span>
-                  {providerChanged
-                    ? `Switching provider: enter the ${provider.credential_label.toLowerCase()} for ${provider.label}. The saved key is never sent to a different provider.`
-                    : 'The base URL changed: enter the API key again. The saved key is never sent to a different address.'}
-                </span>
-              </div>
+              <Alert variant="warning">
+                {providerChanged
+                  ? `Switching provider: enter the ${provider.credential_label.toLowerCase()} for ${provider.label}. The saved key is never sent to a different provider.`
+                  : 'The base URL changed: enter the API key again. The saved key is never sent to a different address.'}
+              </Alert>
             )}
 
             {isCustom && (
               <>
-                <Field
+                <Input
                   label="API base URL" value={form.api_base_url} onChange={onChange('api_base_url')}
                   placeholder="https://api.your-provider.com/v1"
-                  helper="Must be https. Messages are sent to {base URL}/{phone number ID}/messages."
+                  hint="Must be https. Messages are sent to {base URL}/{phone number ID}/messages."
                 />
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <Field
+                <div style={twoCols}>
+                  <Input
                     label="Auth header" value={form.auth_header} onChange={onChange('auth_header')}
-                    placeholder="Authorization" helper="The header your provider reads the key from."
+                    placeholder="Authorization" hint="The header your provider reads the key from."
                   />
-                  <Field
+                  <Input
                     label="Auth scheme" value={form.auth_scheme} onChange={onChange('auth_scheme')}
-                    placeholder="Bearer" helper="Word sent before the key. Leave blank to send the key alone."
+                    placeholder="Bearer" hint="Word sent before the key. Leave blank to send the key alone."
                   />
                 </div>
               </>
             )}
 
-            <Field label="WABA ID" value={form.waba_id} onChange={onChange('waba_id')} placeholder="e.g. 123456789012345" />
-            <Field label="Phone Number ID" value={form.phone_number_id} onChange={onChange('phone_number_id')} placeholder="e.g. 987654321098765" />
-            <Field label="Phone Number" value={form.phone_number} onChange={onChange('phone_number')} placeholder="+91XXXXXXXXXX" />
-            <Field label="Display Name" value={form.display_name} onChange={onChange('display_name')} placeholder="My Brand" />
-            <Field
+            <div style={twoCols}>
+              <Input label="WABA ID" value={form.waba_id} onChange={onChange('waba_id')} placeholder="e.g. 123456789012345" />
+              <Input label="Phone Number ID" value={form.phone_number_id} onChange={onChange('phone_number_id')} placeholder="e.g. 987654321098765" />
+              <Input label="Phone Number" value={form.phone_number} onChange={onChange('phone_number')} placeholder="+91XXXXXXXXXX" />
+              <Input label="Display Name" value={form.display_name} onChange={onChange('display_name')} placeholder="My Brand" />
+            </div>
+            <Input
               label={provider.credential_label}
               value={form.api_key}
               onChange={onChange('api_key')}
               placeholder={keepsKey ? 'Leave blank to keep the saved one' : provider.credential_label}
               type="password"
-              helper={keepsKey ? 'Saved and encrypted. For security it is never shown again.' : provider.credential_help}
+              autoComplete="new-password"
+              hint={keepsKey ? 'Saved and encrypted. For security it is never shown again.' : provider.credential_help}
             />
             {(provider.needs_app_secret || isCustom) && (
-              <Field
+              <Input
                 label={provider.needs_app_secret ? 'App Secret' : 'Webhook signing secret (optional)'}
                 value={form.app_secret}
                 onChange={onChange('app_secret')}
                 placeholder={keepsAppSecret ? 'Leave blank to keep the saved one' : (provider.needs_app_secret ? 'Meta app → App settings → Basic' : 'Only if your provider signs webhooks')}
                 type="password"
-                helper={provider.needs_app_secret
+                autoComplete="new-password"
+                hint={provider.needs_app_secret
                   ? 'Used to check the signature on every incoming webhook, so only Meta can deliver messages to this workspace.'
                   : 'If set, incoming webhooks must carry a valid X-Hub-Signature-256 made with this secret.'}
               />
             )}
 
-            {error && (
-              <div style={errorBox} role="alert">
-                <AlertCircle size={14} style={{ flexShrink: 0 }} /> <span style={{ whiteSpace: 'pre-line' }}>{String(error)}</span>
-              </div>
-            )}
+            {error && <Alert variant="danger">{String(error)}</Alert>}
 
-            <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-              <button onClick={save} disabled={saving} style={btnPrimary}>
-                {saving ? <Loader2 size={14} className="spin" /> : null}
-                {saving ? 'Saving…' : (account ? 'Update' : 'Connect')}
-              </button>
+            <div style={row}>
+              <Button onClick={save} loading={saving}>
+                {account ? 'Update' : 'Connect'}
+              </Button>
               {account && (
                 <>
-                  <button onClick={test} disabled={testing || mustReenterKey} style={btnSecondary} title={mustReenterKey ? 'Save your changes first' : undefined}>
-                    {testing ? <Loader2 size={14} className="spin" /> : null}
-                    {testing ? 'Testing…' : 'Test Connection'}
-                  </button>
-                  <button onClick={disconnect} style={{ ...btnSecondary, color: COLORS.danger, borderColor: '#fecaca' }}>
-                    <Trash2 size={14} /> Disconnect
-                  </button>
+                  <Button
+                    variant="secondary" onClick={test} loading={testing} disabled={mustReenterKey}
+                    title={mustReenterKey ? 'Save your changes first' : undefined}
+                  >
+                    Test Connection
+                  </Button>
+                  <Button variant="danger" icon={Trash2} onClick={disconnect}>Disconnect</Button>
                 </>
               )}
             </div>
 
             {testResult && (
-              <div style={{
-                ...errorBox,
-                background: testResult.ok ? '#f0fdf4' : '#fef2f2',
-                color:      testResult.ok ? '#15803d' : '#b91c1c',
-                borderColor: testResult.ok ? '#bbf7d0' : '#fecaca',
-              }}>
-                {testResult.ok ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
-                <span>{testResult.ok ? 'Connection OK' : `Failed: ${testResult.detail}`}</span>
-              </div>
+              <Alert variant={testResult.ok ? 'success' : 'danger'}>
+                {testResult.ok ? 'Connection OK' : `Failed: ${testResult.detail}`}
+              </Alert>
             )}
-          </div>
-        </section>
+          </Card.Body>
+        </Card>
 
         {/* Webhook */}
-        <section style={card}>
-          <header style={cardHeader}>
-            <h3 style={cardTitle}>Webhook</h3>
-          </header>
-          <div style={cardBody}>
+        <Card>
+          <Card.Header title="Webhook" />
+          <Card.Body style={stack}>
             {!account ? (
-              <p style={{ margin: 0, color: COLORS.muted, fontSize: 13 }}>
+              <p style={muted}>
                 Connect an account first. You will then get a webhook URL and verify token that belong to this workspace only.
               </p>
             ) : (
               <>
-                <p style={{ margin: '0 0 12px', color: COLORS.muted, fontSize: 13 }}>
+                <p style={muted}>
                   {account.provider === 'meta_cloud'
                     ? 'In your Meta app, open WhatsApp → Configuration, paste the Callback URL and Verify token below, then subscribe to the "messages" field.'
                     : 'Set this URL as the webhook in your provider\'s dashboard.'}
@@ -361,124 +345,74 @@ export default function WhatsAppSettingsPage() {
                     : (<>Add the header <code style={code}>X-Webhook-Secret</code> with the verify token as its value — deliveries without it are rejected.</>)}
                 </p>
 
-                <span style={miniLabel}>Callback URL</span>
-                <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-                  <input value={account.webhook_url || ''} readOnly aria-label="Callback URL" style={{ ...input, fontFamily: 'monospace', fontSize: 12 }} />
-                  <button onClick={() => copy('url', account.webhook_url || '')} style={btnSecondary}>
-                    <Copy size={14} /> {copied === 'url' ? 'Copied' : 'Copy'}
-                  </button>
+                <div style={row}>
+                  <Input
+                    label="Callback URL" value={account.webhook_url || ''} readOnly
+                    style={{ flex: '1 1 260px' }}
+                  />
+                  <Button variant="secondary" icon={Copy} onClick={() => copy('url', account.webhook_url || '')}>
+                    {copied === 'url' ? 'Copied' : 'Copy'}
+                  </Button>
                 </div>
 
-                <span style={miniLabel}>Verify token</span>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <input
-                    value={account.webhook_verify_token || ''} readOnly aria-label="Verify token"
-                    type={showToken ? 'text' : 'password'}
-                    style={{ ...input, fontFamily: 'monospace', fontSize: 12, flex: '1 1 200px', width: 'auto' }}
+                <div style={row}>
+                  <Input
+                    label="Verify token" value={account.webhook_verify_token || ''} readOnly type="password"
+                    style={{ flex: '1 1 260px' }}
                   />
-                  <button onClick={() => setShowToken(!showToken)} style={btnSecondary} aria-label={showToken ? 'Hide verify token' : 'Show verify token'}>
-                    {showToken ? <EyeOff size={14} /> : <Eye size={14} />}
-                  </button>
-                  <button onClick={() => copy('token', account.webhook_verify_token || '')} style={btnSecondary}>
-                    <Copy size={14} /> {copied === 'token' ? 'Copied' : 'Copy'}
-                  </button>
-                  <button onClick={rotateToken} disabled={rotating} style={btnSecondary}>
-                    <RefreshCw size={14} className={rotating ? 'spin' : undefined} /> New token
-                  </button>
+                  <Button variant="secondary" icon={Copy} onClick={() => copy('token', account.webhook_verify_token || '')}>
+                    {copied === 'token' ? 'Copied' : 'Copy'}
+                  </Button>
+                  <Button variant="secondary" icon={RefreshCw} onClick={rotateToken} loading={rotating}>
+                    New token
+                  </Button>
                 </div>
               </>
             )}
-          </div>
-        </section>
+          </Card.Body>
+        </Card>
 
         {/* Account status */}
         {account && (
-          <section style={card}>
-            <header style={cardHeader}>
-              <h3 style={cardTitle}>Account status</h3>
-            </header>
-            <div style={cardBody}>
-              <KV label="Provider" value={account.provider_label || account.provider} />
-              <KV label="Quality rating" value={account.quality_rating} />
-              <KV label="Messaging tier" value={account.messaging_tier} />
-              <KV label="Last synced" value={account.last_synced_at ? new Date(account.last_synced_at).toLocaleString() : 'never'} />
-              <button
-                onClick={async () => { await whatsappAPI.account.syncStatus(account.id); refetch(); }}
-                style={{ ...btnSecondary, marginTop: 8 }}
-              >
-                Sync status
-              </button>
-            </div>
-          </section>
+          <Card>
+            <Card.Header title="Account status" />
+            <Card.Body style={stack}>
+              <dl style={kvList}>
+                <dt style={kvLabel}>Provider</dt><dd style={kvValue}>{account.provider_label || account.provider}</dd>
+                <dt style={kvLabel}>Quality rating</dt><dd style={kvValue}>{account.quality_rating}</dd>
+                <dt style={kvLabel}>Messaging tier</dt><dd style={kvValue}>{account.messaging_tier}</dd>
+                <dt style={kvLabel}>Last synced</dt>
+                <dd style={kvValue}>{account.last_synced_at ? new Date(account.last_synced_at).toLocaleString() : 'never'}</dd>
+              </dl>
+              <div>
+                <Button
+                  variant="secondary"
+                  onClick={async () => { await whatsappAPI.account.syncStatus(account.id); refetch(); }}
+                >
+                  Sync status
+                </Button>
+              </div>
+            </Card.Body>
+          </Card>
         )}
       </div>
-
-      <style>{`.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
+    </PageContainer>
   );
 }
 
-function Field({ label, value, onChange, placeholder, type = 'text', helper }) {
-  return (
-    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
-      <span style={miniLabel}>{label}</span>
-      <input value={value} onChange={onChange} placeholder={placeholder} type={type} style={input} autoComplete={type === 'password' ? 'new-password' : 'off'} />
-      {helper && <span style={{ fontSize: 11, color: COLORS.muted }}>{helper}</span>}
-    </label>
-  );
-}
-
-function KV({ label, value }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: 13 }}>
-      <span style={{ color: COLORS.muted }}>{label}</span>
-      <span style={{ fontWeight: 600, color: COLORS.text }}>{value}</span>
-    </div>
-  );
-}
-
-const card = { background: 'var(--surface-card)', border: `1px solid ${COLORS.border}`, borderRadius: 12 };
-const cardHeader = {
-  padding: '14px 16px', borderBottom: `1px solid ${COLORS.border}`,
-  display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-};
-const cardTitle = { margin: 0, fontSize: 14, fontWeight: 700, color: COLORS.text };
-const cardBody = { padding: 16 };
-const miniLabel = {
-  display: 'block', fontSize: 12, fontWeight: 600, color: COLORS.muted,
-  textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 2,
-};
+const stack = { display: 'flex', flexDirection: 'column', gap: 12 };
+const row = { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' };
+const twoCols = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 };
+const muted = { margin: 0, color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.55 };
 const providerCard = {
   display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 12px',
-  borderRadius: 10, border: `1px solid ${COLORS.border}`, cursor: 'pointer',
+  borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)', cursor: 'pointer',
 };
-const input = {
-  width: '100%', padding: '10px 12px', borderRadius: 8,
-  border: `1px solid ${COLORS.border}`, fontSize: 14, color: COLORS.text,
-  outline: 'none', boxSizing: 'border-box',
-};
-const btnPrimary = {
-  display: 'inline-flex', alignItems: 'center', gap: 6,
-  padding: '10px 18px', borderRadius: 10, border: 'none',
-  background: 'linear-gradient(135deg, #00CCF5, #00A8D8)', color: '#fff',
-  fontWeight: 600, fontSize: 13, cursor: 'pointer',
-};
-const btnSecondary = {
-  display: 'inline-flex', alignItems: 'center', gap: 6,
-  padding: '9px 14px', borderRadius: 8, border: `1px solid ${COLORS.border}`,
-  background: 'var(--surface-card)', color: COLORS.text, fontWeight: 600, fontSize: 13, cursor: 'pointer',
-};
-const errorBox = {
-  display: 'flex', alignItems: 'center', gap: 8,
-  marginTop: 10, padding: '8px 12px', borderRadius: 8,
-  background: '#fef2f2', color: COLORS.danger,
-  border: '1px solid #fecaca', fontSize: 12,
-};
-const pill = {
-  display: 'inline-flex', alignItems: 'center', gap: 4,
-  padding: '3px 10px', borderRadius: 999, fontSize: 11, fontWeight: 600,
-};
+const providerCardActive = { borderColor: 'var(--brand-primary)', background: 'var(--brand-primary-soft)' };
+const kvList = { display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 16px', margin: 0, fontSize: 13 };
+const kvLabel = { color: 'var(--text-secondary)' };
+const kvValue = { margin: 0, fontWeight: 600, color: 'var(--text-primary)', textAlign: 'right' };
 const code = {
   background: 'var(--surface-sunken)', padding: '1px 6px', borderRadius: 4,
-  fontSize: 12, fontFamily: 'monospace',
+  fontSize: 12, fontFamily: 'var(--font-mono, monospace)',
 };

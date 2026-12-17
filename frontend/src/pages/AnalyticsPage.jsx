@@ -18,6 +18,7 @@ import { TrendingUp, TrendingDown, Minus, RefreshCw, Users, Eye, MousePointer, P
 import DateRangePicker from '../components/ui/DateRangePicker';
 import SocialPlatformIcon from '../components/ui/SocialPlatformIcon';
 import PageHeader from '../components/layout/PageHeader';
+import PageContainer from '../components/layout/PageContainer';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const PLATFORM_META = {
@@ -250,7 +251,7 @@ export default function AnalyticsPage() {
   const selectedClientName = clients.find(c => String(c.id) === String(selectedClientId))?.company;
 
   return (
-    <div style={{ padding: '32px 36px', background: 'var(--surface-page)', minHeight: '100vh' }}>
+    <PageContainer width="full" style={{ minHeight: '100vh' }}>
       <PageHeader
         title="Analytics"
         subtitle={isClientSelected
@@ -684,7 +685,7 @@ export default function AnalyticsPage() {
           )}
         </SectionCard>
       )}
-    </div>
+    </PageContainer>
   );
 }
 

@@ -13,6 +13,7 @@ import {
 import toast from 'react-hot-toast';
 
 import PageHeader from '../../components/layout/PageHeader';
+import PageContainer from '../../components/layout/PageContainer';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
@@ -37,7 +38,7 @@ export default function QueueManagerPage() {
   }, [queues, activeId]);
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader
         title="Queues"
         subtitle="Recurring auto-post slots that drain pre-written content"
@@ -46,7 +47,7 @@ export default function QueueManagerPage() {
 
       <div style={{
         display: 'grid', gridTemplateColumns: '320px minmax(0, 1fr)',
-        gap: 16, padding: '0 24px',
+        gap: 16,
       }} className="queue-grid">
         {/* Left: queue list */}
         <Card padding="none" style={{ overflow: 'hidden' }}>
@@ -85,7 +86,7 @@ export default function QueueManagerPage() {
           .queue-grid { grid-template-columns: 1fr !important; }
         }
       `}</style>
-    </div>
+    </PageContainer>
   );
 }
 

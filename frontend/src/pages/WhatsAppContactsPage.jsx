@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 
 import PageHeader from '../components/layout/PageHeader';
+import PageContainer from '../components/layout/PageContainer';
+import SplitLayout from '../components/layout/SplitLayout';
 import { useWhatsAppContacts, useWhatsAppLists } from '../hooks/useWhatsApp';
 import { whatsappAPI } from '../services/api';
 
@@ -93,7 +95,7 @@ export default function WhatsAppContactsPage() {
   }
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader
         title="Contacts"
         subtitle={`${contacts?.length || 0} contacts`}
@@ -116,7 +118,7 @@ export default function WhatsAppContactsPage() {
         }
       />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 280px', gap: 16, padding: '0 16px' }}>
+      <SplitLayout asideWidth={280} aside={<ListsPanel lists={lists} refetch={refetchLists} />}>
         {/* Main */}
         <div>
           {/* Toolbar */}
@@ -155,8 +157,8 @@ export default function WhatsAppContactsPage() {
             </div>
           )}
 
-          {/* Table */}
-          <div style={card}>
+          {/* Table — scrolls sideways on narrow screens instead of the page */}
+          <div style={{ ...card, overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr>
@@ -214,16 +216,14 @@ export default function WhatsAppContactsPage() {
           </div>
         </div>
 
-        {/* Lists side panel */}
-        <ListsPanel lists={lists} refetch={refetchLists} />
-      </div>
+      </SplitLayout>
 
       {showCreate && (
         <CreateContactModal onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); refetch(); }} />
       )}
 
       <style>{`.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
+    </PageContainer>
   );
 }
 

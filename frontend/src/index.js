@@ -207,14 +207,24 @@ style.textContent = `
   * { touch-action: manipulation; -webkit-touch-callout: none; }
   a, button, [role="button"] { touch-action: manipulation; }
 
-  /* Minimum tap targets (Apple HIG: 44px) */
-  button, a, [role="button"] {
-    min-height: 44px;
-    min-width: 44px;
+  /* Minimum tap targets (Apple HIG: 44px) — touch screens only. On a
+     desktop this forced every button and link to 44px, overriding the
+     design system's sizes (a 28px small Button became 44px) and knocking
+     links in flex rows out of line. */
+  @media (pointer: coarse) {
+    button, a, [role="button"] {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+      min-height: 44px;
+    }
   }
-  input:not([type="checkbox"]):not([type="radio"]), select, textarea {
-    min-height: 44px;
-    font-size: 16px;
+  /* 16px stops iOS Safari zooming into a focused field. Phones only. */
+  @media (max-width: 768px) {
+    input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+      font-size: 16px;
+    }
   }
 
   /* Button press micro-interaction */
@@ -380,7 +390,7 @@ style.textContent = `
     div[style*="profileStrip"] { flex-wrap: wrap !important; }
 
     /* Segmented tabs: scrollable on mobile */
-    .segmented-tabs { overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; flex-wrap: nowrap !important; }
+    .segmented-tabs { max-width: 100% !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch !important; flex-wrap: nowrap !important; }
     .segmented-tabs > * { white-space: nowrap !important; flex-shrink: 0 !important; }
 
     /* ── AnalyticsPage ──────────────────────────────────────────────── */
@@ -415,7 +425,7 @@ style.textContent = `
     .settings-avatar-row { flex-direction: column !important; align-items: center !important; gap: 12px !important; }
 
     /* ── SettingsPage (OAuth) ────────────────────────────────────────── */
-    .oauth-hero { flex-direction: column !important; }
+    .oauth-hero { flex-direction: column !important; grid-template-columns: minmax(0, 1fr) !important; }
     .oauth-platform-grid { grid-template-columns: 1fr !important; }
     .oauth-platform-card { padding: 16px !important; }
     .oauth-btn-row { flex-direction: column !important; gap: 8px !important; }
@@ -490,7 +500,7 @@ style.textContent = `
       grid-template-columns: 1fr !important;
     }
     h1 { font-size: 20px !important; }
-    .app-page, .app-page--content { padding: 16px 12px 24px !important; }
+    .app-page, .app-page--content { --page-inset: 12px; padding: 16px var(--page-inset) 24px !important; }
     .metric-row { flex-wrap: wrap; gap: 6px; }
     table { min-width: 420px; }
   }

@@ -23,6 +23,7 @@ import PostFormDrawer     from '../components/calendar/PostFormDrawer';
 import CalendarStats      from '../components/calendar/CalendarStats';
 import UpcomingPosts      from '../components/calendar/UpcomingPosts';
 import PageHeader         from '../components/layout/PageHeader';
+import PageContainer      from '../components/layout/PageContainer';
 import SocialPlatformIcon from '../components/ui/SocialPlatformIcon';
 
 // ── Inject animation keyframes once ──────────────────────────────────────────
@@ -313,15 +314,7 @@ export default function CalendarPage({ clientId: propClientId }) {
   // ── No client selected (admin only) ──
   if (showClientSelector && !clientId) {
     return (
-      <div style={{
-        padding: '28px 32px 40px',
-        background: 'var(--surface-page)',
-        minHeight: '100vh',
-        width: '100%',
-        maxWidth: '100%',
-        overflowX: 'hidden',
-        boxSizing: 'border-box',
-      }}>
+      <PageContainer width="full" style={{ minHeight: '100vh', overflowX: 'clip' }}>
         <div style={{ maxWidth: 1480, margin: '0 auto' }}>
           <PageHeader
             title="Content Calendar"
@@ -349,20 +342,12 @@ export default function CalendarPage({ clientId: propClientId }) {
             </p>
           </div>
         </div>
-      </div>
+      </PageContainer>
     );
   }
 
   return (
-    <div style={{
-      padding: '28px 32px 40px',
-      background: 'var(--surface-page)',
-      minHeight: '100vh',
-      width: '100%',
-      maxWidth: '100%',
-      overflowX: 'hidden',
-      boxSizing: 'border-box',
-    }}>
+    <PageContainer width="full" style={{ minHeight: '100vh', overflowX: 'clip' }}>
       <div style={{
         maxWidth: isEmbedded ? '100%' : 1480,
         margin: isEmbedded ? '0' : '0 auto',
@@ -585,7 +570,7 @@ export default function CalendarPage({ clientId: propClientId }) {
           readOnly={!isAdmin}
         />
       </div>
-    </div>
+    </PageContainer>
   );
 }
 

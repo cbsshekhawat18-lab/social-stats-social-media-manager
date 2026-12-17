@@ -1,11 +1,14 @@
 .app-page {
+  /* One inset for the page and its header, so they always line up. */
+  --page-inset: 36px;
   width: 100%;
   margin: 0 auto;
-  padding: 32px 36px;
+  padding: 32px var(--page-inset);
 }
 
 .app-page--content {
-  padding: 28px 32px 40px;
+  --page-inset: 32px;
+  padding: 28px var(--page-inset) 40px;
 }
 
 .app-page--md {
@@ -56,48 +59,62 @@
   align-items: center;
 }
 
-/* Page header sticky behavior — pins under MobileHeader on mobile,
-   pins to viewport top on desktop. */
+/* PageHeader is sticky. On its own it insets itself; inside a PageContainer
+   (.app-page) it stretches to the container's edges and takes the same inset
+   as the content, so the title always lines up with what's below it and
+   never pokes outside the page (that used to cause sideways scrolling). */
 .page-header-sticky {
   position: sticky;
   top: 0;
   z-index: 10;
-  margin-left: -36px;
-  margin-right: -36px;
-  padding-left: 36px !important;
-  padding-right: 36px !important;
+  padding-left: 24px !important;
+  padding-right: 24px !important;
   border-bottom: 1px solid transparent;
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
+.app-page .page-header-sticky {
+  margin-left: calc(-1 * var(--page-inset));
+  margin-right: calc(-1 * var(--page-inset));
+  padding-left: var(--page-inset) !important;
+  padding-right: var(--page-inset) !important;
+}
+
 .page-header-sticky.is-pinned {
-  border-bottom-color: #e2e8f0;
+  border-bottom-color: var(--border-subtle, #e2e8f0);
+  background: var(--surface-page, #f8fafc);
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
 }
 
 @media (max-width: 768px) {
   .page-header-sticky {
     top: 56px;
-    margin-left: -16px;
-    margin-right: -16px;
     padding-left: 16px !important;
     padding-right: 16px !important;
   }
 }
 
+/* Small phones: let a long page title wrap instead of cutting it off. */
 @media (max-width: 480px) {
-  .page-header-sticky {
-    margin-left: -12px;
-    margin-right: -12px;
-    padding-left: 12px !important;
-    padding-right: 12px !important;
+  .page-header-title {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
   }
+}
+
+.app-page--sm {
+  max-width: 760px;
+}
+
+.app-page--flush {
+  padding-bottom: 0 !important;
 }
 
 @media (max-width: 768px) {
   .app-page,
   .app-page--content {
-    padding: 20px 16px 28px;
+    --page-inset: 16px;
+    padding: 20px var(--page-inset) 28px;
   }
 
   .app-surface--panel {
@@ -117,7 +134,8 @@
 @media (max-width: 480px) {
   .app-page,
   .app-page--content {
-    padding: 16px 12px 24px;
+    --page-inset: 12px;
+    padding: 16px var(--page-inset) 24px;
   }
 }
 
@@ -126,4 +144,37 @@
   .oauth-platform-grid {
     grid-template-columns: minmax(0, 1fr) !important;
   }
+}
+
+/* Floating AI button: clear of the mobile bottom tab bar (64px). */
+:root {
+  --mobile-nav-height: 64px;
+  --ai-fab-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+@media (max-width: 768px) {
+  :root {
+    --ai-fab-bottom: calc(var(--mobile-nav-height) + 12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* SplitLayout (components/layout/SplitLayout.jsx) */
+.split-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--split-aside, 300px);
+  gap: var(--split-gap, 16px);
+  align-items: start;
+}
+.split-layout__main,
+.split-layout__aside { min-width: 0; }
+.split-layout--sticky .split-layout__aside {
+  position: sticky;
+  top: calc(var(--topbar-height) + 16px);
+}
+@media (max-width: 1024px) {
+  .split-layout--below-1024 { grid-template-columns: minmax(0, 1fr); }
+  .split-layout--below-1024 .split-layout__aside { position: static; }
+}
+@media (max-width: 768px) {
+  .split-layout--below-768 { grid-template-columns: minmax(0, 1fr); }
+  .split-layout--below-768 .split-layout__aside { position: static; }
 }

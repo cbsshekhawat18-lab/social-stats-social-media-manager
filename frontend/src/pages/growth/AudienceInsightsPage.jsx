@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { Loader2, Users, Activity, Layers, Info } from 'lucide-react';
 
 import PageHeader from '../../components/layout/PageHeader';
+import PageContainer from '../../components/layout/PageContainer';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import EmptyState from '../../components/ui/EmptyState';
@@ -38,7 +39,7 @@ export default function AudienceInsightsPage() {
   const top = data?.top_content_types || {};
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader
         title="Audience Insights"
         subtitle="Cross-platform engagement, activity heatmap, and top content types"
@@ -64,7 +65,7 @@ export default function AudienceInsightsPage() {
       )}
 
       {!loading && data && (
-        <div style={{ padding: '0 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
           {/* Totals row */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
@@ -186,7 +187,7 @@ export default function AudienceInsightsPage() {
       )}
 
       <style>{`.ds-spin { animation: ds-spin 0.9s linear infinite; } @keyframes ds-spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
+    </PageContainer>
   );
 }
 

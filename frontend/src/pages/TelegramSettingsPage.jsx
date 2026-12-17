@@ -14,16 +14,16 @@
  * lets the user test it, register the webhook again, or disconnect.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Copy, ExternalLink, Loader2, RefreshCw, Trash2 } from 'lucide-react';
+import { Copy, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
 
+import PageContainer from '../components/layout/PageContainer';
 import PageHeader from '../components/layout/PageHeader';
+import Alert from '../components/ui/Alert';
+import Badge from '../components/ui/Badge';
+import Button from '../components/ui/Button';
+import Card from '../components/ui/Card';
+import Input from '../components/ui/Input';
 import { telegramAPI } from '../services/api';
-
-const COLORS = {
-  primary: '#229ED9',
-  border: 'var(--border-default)', text: 'var(--text-primary)', muted: 'var(--text-secondary)',
-  success: '#15803d', danger: '#dc2626',
-};
 
 // DRF answers {detail} or {field: [messages]} — turn it into one readable line.
 export function describeError(e) {
@@ -120,176 +120,115 @@ export default function TelegramSettingsPage() {
   }
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer width="sm">
       <PageHeader
         title="Telegram Bot"
         subtitle="Run your bot flows on Telegram, next to WhatsApp"
       />
 
-      <div style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 720 }}>
-        <section style={card}>
-          <header style={cardHeader}>
-            <h3 style={cardTitle}>Bot</h3>
-            {bot && (
-              <span style={{ ...pill, background: '#dcfce7', color: COLORS.success }}>
-                <CheckCircle2 size={12} /> Connected
-              </span>
-            )}
-          </header>
-
-          <div style={cardBody}>
+      <div style={stack16}>
+        <Card>
+          <Card.Header
+            title="Bot"
+            action={bot ? <Badge variant="success" dot>Connected</Badge> : null}
+          />
+          <Card.Body style={stack}>
             {loading ? (
               <p style={muted}>Loading…</p>
             ) : bot ? (
               <>
-                <KV label="Username" value={`@${bot.bot_username}`} />
-                {bot.bot_name && <KV label="Name" value={bot.bot_name} />}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 0', fontSize: 13 }}>
-                  <span style={{ color: COLORS.muted }}>Link</span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <a href={bot.link} target="_blank" rel="noopener noreferrer" style={{ color: COLORS.primary, fontWeight: 600 }}>
-                      {bot.link} <ExternalLink size={12} style={{ verticalAlign: '-1px' }} />
+                <dl style={kvList}>
+                  <dt style={kvLabel}>Username</dt><dd style={kvValue}>@{bot.bot_username}</dd>
+                  {bot.bot_name && (<><dt style={kvLabel}>Name</dt><dd style={kvValue}>{bot.bot_name}</dd></>)}
+                  <dt style={kvLabel}>Link</dt>
+                  <dd style={kvValue}>
+                    <a href={bot.link} target="_blank" rel="noopener noreferrer" style={link}>
+                      {bot.link} <ExternalLink size={12} aria-hidden style={{ verticalAlign: '-1px' }} />
                     </a>
-                    <button onClick={copyLink} style={btnSmall} aria-label="Copy link">
-                      <Copy size={12} /> {copied ? 'Copied' : 'Copy'}
-                    </button>
-                  </span>
-                </div>
-                <KV
-                  label="Webhook"
-                  value={bot.webhook_set_at ? `Registered ${new Date(bot.webhook_set_at).toLocaleString()}` : 'Not registered'}
-                />
-                {bot.last_error && (
-                  <div style={{ ...notice, ...warn }} role="status">
-                    <AlertCircle size={14} style={{ flexShrink: 0 }} /> <span>{bot.last_error}</span>
-                  </div>
-                )}
-                <p style={{ ...muted, marginTop: 12 }}>
+                  </dd>
+                  <dt style={kvLabel}>Webhook</dt>
+                  <dd style={kvValue}>
+                    {bot.webhook_set_at ? `Registered ${new Date(bot.webhook_set_at).toLocaleString()}` : 'Not registered'}
+                  </dd>
+                </dl>
+
+                {bot.last_error && <Alert variant="warning">{bot.last_error}</Alert>}
+
+                <p style={muted}>
                   Share <code style={code}>{bot.link}?start=CODE</code> to start a flow whose trigger is a
                   link referral with that code.
                 </p>
-                <div style={actions}>
-                  <button onClick={test} disabled={!!busy} style={btnSecondary}>
-                    {busy === 'test' ? <Loader2 size={14} className="spin" /> : null} Test
-                  </button>
-                  <button onClick={refresh} disabled={!!busy} style={btnSecondary}>
-                    <RefreshCw size={14} className={busy === 'refresh' ? 'spin' : undefined} /> Re-register webhook
-                  </button>
-                  <button onClick={disconnect} disabled={!!busy} style={{ ...btnSecondary, color: COLORS.danger, borderColor: '#fecaca' }}>
-                    <Trash2 size={14} /> Disconnect
-                  </button>
+
+                <div style={row}>
+                  <Button variant="secondary" onClick={test} loading={busy === 'test'} disabled={!!busy && busy !== 'test'}>
+                    Test
+                  </Button>
+                  <Button variant="secondary" icon={RefreshCw} onClick={refresh} loading={busy === 'refresh'} disabled={!!busy && busy !== 'refresh'}>
+                    Re-register webhook
+                  </Button>
+                  <Button variant="secondary" icon={Copy} onClick={copyLink} aria-label="Copy link">
+                    {copied ? 'Copied' : 'Copy link'}
+                  </Button>
+                  <Button variant="danger" icon={Trash2} onClick={disconnect} loading={busy === 'disconnect'} disabled={!!busy && busy !== 'disconnect'}>
+                    Disconnect
+                  </Button>
                 </div>
               </>
             ) : (
               <>
-                <ol style={{ ...muted, paddingLeft: 18, margin: '0 0 12px', lineHeight: 1.6 }}>
-                  <li>Open <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" style={{ color: COLORS.primary }}>@BotFather</a> in Telegram and send <code style={code}>/newbot</code>.</li>
+                <ol style={{ ...muted, paddingLeft: 18 }}>
+                  <li>Open <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" style={link}>@BotFather</a> in Telegram and send <code style={code}>/newbot</code>.</li>
                   <li>Pick a name and a username ending in <code style={code}>bot</code>.</li>
                   <li>Paste the token BotFather gives you below.</li>
                 </ol>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 12 }}>
-                  <span style={miniLabel}>Bot token</span>
-                  <input
-                    type="password" value={token} onChange={(e) => setToken(e.target.value)}
-                    placeholder="123456789:AA…" autoComplete="new-password" style={input}
-                  />
-                  <span style={{ fontSize: 11, color: COLORS.muted }}>
-                    Stored encrypted. For security it is never shown again.
-                  </span>
-                </label>
-                <div style={actions}>
-                  <button onClick={connect} disabled={!!busy || !token.trim()} style={btnPrimary}>
-                    {busy === 'connect' ? <Loader2 size={14} className="spin" /> : null}
-                    {busy === 'connect' ? 'Connecting…' : 'Connect'}
-                  </button>
+                <Input
+                  label="Bot token"
+                  type="password"
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                  placeholder="123456789:AA…"
+                  autoComplete="new-password"
+                  hint="Stored encrypted. For security it is never shown again."
+                />
+                <div style={row}>
+                  <Button onClick={connect} loading={busy === 'connect'} disabled={!token.trim() || (!!busy && busy !== 'connect')}>
+                    Connect
+                  </Button>
                 </div>
               </>
             )}
 
-            {error && (
-              <div style={{ ...notice, ...bad }} role="alert">
-                <AlertCircle size={14} style={{ flexShrink: 0 }} /> <span style={{ whiteSpace: 'pre-line' }}>{error}</span>
-              </div>
-            )}
-            {result && (
-              <div style={{ ...notice, ...(result.ok ? good : bad) }} role="status">
-                {result.ok ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
-                <span>{result.text}</span>
-              </div>
-            )}
-          </div>
-        </section>
+            {error && <Alert variant="danger">{error}</Alert>}
+            {result && <Alert variant={result.ok ? 'success' : 'danger'}>{result.text}</Alert>}
+          </Card.Body>
+        </Card>
 
-        <section style={card}>
-          <header style={cardHeader}><h3 style={cardTitle}>How it works</h3></header>
-          <div style={cardBody}>
-            <ul style={{ ...muted, paddingLeft: 18, margin: 0, lineHeight: 1.6 }}>
+        <Card>
+          <Card.Header title="How it works" />
+          <Card.Body>
+            <ul style={{ ...muted, paddingLeft: 18 }}>
               <li>Your published bot flows answer Telegram users too. Limit a flow with <strong>Runs on</strong> when you publish it.</li>
               <li>Buttons and lists appear as tappable buttons under the message. There is no 24-hour window.</li>
               <li>Messages the bot doesn't handle land in the unified Inbox, where you can reply.</li>
               <li>Users can send <code style={code}>/stop</code> to opt out and <code style={code}>/start</code> to opt back in.</li>
               <li>Only private chats are answered; groups and channels are ignored.</li>
             </ul>
-          </div>
-        </section>
+          </Card.Body>
+        </Card>
       </div>
-
-      <style>{`.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
+    </PageContainer>
   );
 }
 
-function KV({ label, value }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: 13 }}>
-      <span style={{ color: COLORS.muted }}>{label}</span>
-      <span style={{ fontWeight: 600, color: COLORS.text }}>{value}</span>
-    </div>
-  );
-}
-
-const card = { background: 'var(--surface-card)', border: `1px solid ${COLORS.border}`, borderRadius: 12 };
-const cardHeader = {
-  padding: '14px 16px', borderBottom: `1px solid ${COLORS.border}`,
-  display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-};
-const cardTitle = { margin: 0, fontSize: 14, fontWeight: 700, color: COLORS.text };
-const cardBody = { padding: 16 };
-const muted = { margin: 0, color: COLORS.muted, fontSize: 13 };
-const actions = { display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' };
-const miniLabel = {
-  display: 'block', fontSize: 12, fontWeight: 600, color: COLORS.muted,
-  textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 2,
-};
-const input = {
-  width: '100%', padding: '10px 12px', borderRadius: 8,
-  border: `1px solid ${COLORS.border}`, fontSize: 14, color: COLORS.text,
-  outline: 'none', boxSizing: 'border-box', fontFamily: 'monospace',
-};
-const btnPrimary = {
-  display: 'inline-flex', alignItems: 'center', gap: 6,
-  padding: '10px 18px', borderRadius: 10, border: 'none',
-  background: 'linear-gradient(135deg, #2AABEE, #229ED9)', color: '#fff',
-  fontWeight: 600, fontSize: 13, cursor: 'pointer',
-};
-const btnSecondary = {
-  display: 'inline-flex', alignItems: 'center', gap: 6,
-  padding: '9px 14px', borderRadius: 8, border: `1px solid ${COLORS.border}`,
-  background: 'var(--surface-card)', color: COLORS.text, fontWeight: 600, fontSize: 13, cursor: 'pointer',
-};
-const btnSmall = { ...btnSecondary, padding: '4px 8px', fontSize: 12 };
-const notice = {
-  display: 'flex', alignItems: 'center', gap: 8,
-  marginTop: 10, padding: '8px 12px', borderRadius: 8, border: '1px solid', fontSize: 12,
-};
-const good = { background: '#f0fdf4', color: COLORS.success, borderColor: '#bbf7d0' };
-const bad = { background: '#fef2f2', color: '#b91c1c', borderColor: '#fecaca' };
-const warn = { background: '#fffbeb', color: '#92400e', borderColor: '#fde68a' };
-const pill = {
-  display: 'inline-flex', alignItems: 'center', gap: 4,
-  padding: '3px 10px', borderRadius: 999, fontSize: 11, fontWeight: 600,
-};
+const stack16 = { display: 'flex', flexDirection: 'column', gap: 16 };
+const stack = { display: 'flex', flexDirection: 'column', gap: 12 };
+const row = { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' };
+const muted = { margin: 0, color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.6 };
+const link = { color: 'var(--text-link)', fontWeight: 600, overflowWrap: 'anywhere' };
+const kvList = { display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '6px 16px', margin: 0, fontSize: 13 };
+const kvLabel = { color: 'var(--text-secondary)' };
+const kvValue = { margin: 0, fontWeight: 600, color: 'var(--text-primary)', textAlign: 'right', overflowWrap: 'anywhere' };
 const code = {
   background: 'var(--surface-sunken)', padding: '1px 6px', borderRadius: 4,
-  fontSize: 12, fontFamily: 'monospace',
+  fontSize: 12, fontFamily: 'var(--font-mono, monospace)', overflowWrap: 'anywhere',
 };

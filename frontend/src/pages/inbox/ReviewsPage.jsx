@@ -13,6 +13,7 @@ import {
 import toast from 'react-hot-toast';
 
 import PageHeader from '../../components/layout/PageHeader';
+import PageContainer from '../../components/layout/PageContainer';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
@@ -45,13 +46,13 @@ export default function ReviewsPage() {
   const { data: reviews, refetch, loading } = useReviews(params);
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader
         title="Reviews"
         subtitle={`${reviews.length} review${reviews.length === 1 ? '' : 's'}`}
       />
 
-      <div style={{ padding: '0 24px' }}>
+      <div>
         {/* Filters */}
         <Card padding="sm" style={{
           padding: 12, marginBottom: 16,
@@ -122,7 +123,7 @@ export default function ReviewsPage() {
         )}
       </div>
       <style>{`.ds-spin { animation: ds-spin 0.9s linear infinite; } @keyframes ds-spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
+    </PageContainer>
   );
 }
 

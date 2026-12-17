@@ -164,7 +164,7 @@ export default function NotificationBell({ clientId }) {
   return (
     <div ref={dropRef} style={s.wrap}>
       <button ref={btnRef} onClick={handleToggle} style={s.btn} title="Notifications & Alerts">
-        <Bell size={20} />
+        <Bell size={16} />
         {totalUnread > 0 && (
           <span style={s.badge}>{totalUnread > 99 ? '99+' : totalUnread}</span>
         )}
@@ -307,26 +307,26 @@ export default function NotificationBell({ clientId }) {
 
 const s = {
   wrap:  { position: 'relative' },
+  // Same size and surface as the other top-bar icon buttons (ThemeToggle).
   btn: {
     position: 'relative',
-    background: 'rgba(255,255,255,.76)',
-    border: '1px solid rgba(203,213,225,.82)',
-    borderRadius: 18,
-    width: 70,
-    height: 58,
+    background: 'var(--surface-card)',
+    border: '1px solid var(--border-default)',
+    borderRadius: 'var(--radius-md)',
+    width: 32,
+    height: 32,
+    padding: 0,
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    color: '#374151',
-    boxShadow: '0 10px 24px rgba(148,163,184,.12)',
-    backdropFilter: 'blur(10px)',
+    color: 'var(--text-secondary)',
   },
   badge: {
-    position: 'absolute', top: -8, right: -8,
-    background: '#dc2626', color: '#fff', borderRadius: 20,
-    fontSize: 11, fontWeight: 800, padding: '2px 7px', lineHeight: 1.35,
-    minWidth: 28, textAlign: 'center', border: '3px solid #f8fafc',
+    position: 'absolute', top: -6, right: -6,
+    background: 'var(--danger)', color: '#fff', borderRadius: 'var(--radius-pill)',
+    fontSize: 10, fontWeight: 700, padding: '1px 5px', lineHeight: 1.4,
+    minWidth: 18, textAlign: 'center', border: '2px solid var(--surface-page)',
   },
   dropdown: {
     maxHeight: 'min(620px, calc(100vh - 100px))',

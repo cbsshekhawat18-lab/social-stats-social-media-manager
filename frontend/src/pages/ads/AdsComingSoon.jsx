@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Rocket, Target, BarChart2, Wand2, Mail, CheckCircle2 } from 'lucide-react';
 
 import PageHeader from '../../components/layout/PageHeader';
+import PageContainer from '../../components/layout/PageContainer';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import api from '../../services/api';
@@ -38,7 +39,7 @@ export default function AdsComingSoon() {
   }
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader title="Ads" subtitle="Cross-channel ad management" />
 
       <div style={{
@@ -151,7 +152,7 @@ export default function AdsComingSoon() {
           50%      { transform: translateY(-8px); }
         }
       `}</style>
-    </div>
+    </PageContainer>
   );
 }
 

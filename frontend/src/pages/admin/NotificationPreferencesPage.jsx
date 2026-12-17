@@ -11,6 +11,7 @@ import { Bell, Loader2, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import PageHeader from '../../components/layout/PageHeader';
+import PageContainer from '../../components/layout/PageContainer';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import { notificationsAPI } from '../../services/api';
@@ -63,14 +64,14 @@ export default function NotificationPreferencesPage() {
   }
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader
         title="Notification preferences"
         subtitle="Pick the channels for each event type"
         action={<Button icon={Save} onClick={save} loading={saving}>Save</Button>}
       />
 
-      <div style={{ padding: '0 24px' }}>
+      <div>
         <Card padding="none" style={{ overflow: 'hidden' }}>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
@@ -110,7 +111,7 @@ export default function NotificationPreferencesPage() {
           </div>
         </Card>
       </div>
-    </div>
+    </PageContainer>
   );
 }
 

@@ -14,6 +14,7 @@ import {
 import { Send, CheckCheck, Eye, MessageCircle, Settings, ArrowRight } from 'lucide-react';
 
 import PageHeader from '../components/layout/PageHeader';
+import PageContainer from '../components/layout/PageContainer';
 import StatCard from '../components/ui/StatCard';
 import { useWhatsAppDashboard, useWhatsAppAccount, useWhatsAppCampaigns } from '../hooks/useWhatsApp';
 import { useAuth } from '../hooks/useAuth';
@@ -64,10 +65,10 @@ export default function WhatsAppDashboard() {
 
   if (!account && !loading) {
     return (
-      <div>
+      <PageContainer>
         <PageHeader title="WhatsApp" subtitle="WhatsApp Business messaging" />
         <EmptyState root={root} />
-      </div>
+      </PageContainer>
     );
   }
 
@@ -75,7 +76,7 @@ export default function WhatsAppDashboard() {
   const tier    = TIER_LABEL[account?.messaging_tier || 'TIER_1K'];
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader
         title="WhatsApp"
         subtitle={account?.phone_number || account?.display_name || 'Cloud API integration'}
@@ -88,7 +89,7 @@ export default function WhatsAppDashboard() {
 
       {/* Account status row */}
       {account && (
-        <div style={{ padding: '0 16px', marginBottom: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ marginBottom: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <span style={{ ...badge, background: quality.bg, color: quality.color }}>
             ● Quality: {quality.label}
           </span>
@@ -113,7 +114,7 @@ export default function WhatsAppDashboard() {
       </div>
 
       {/* Time series chart */}
-      <div style={{ ...card, margin: '0 16px 16px' }}>
+      <div style={{ ...card, marginBottom: 16 }}>
         <div style={cardHeader}>
           <h3 style={cardTitle}>Outbound messages — last 30 days</h3>
         </div>
@@ -132,7 +133,7 @@ export default function WhatsAppDashboard() {
       </div>
 
       {/* Recent campaigns */}
-      <div style={{ ...card, margin: '0 16px 16px' }}>
+      <div style={{ ...card, marginBottom: 16 }}>
         <div style={cardHeader}>
           <h3 style={cardTitle}>Recent campaigns</h3>
           <Link to={`${root}/whatsapp/campaigns`} style={linkChip}>
@@ -168,7 +169,7 @@ export default function WhatsAppDashboard() {
           </table>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }
 
@@ -242,7 +243,7 @@ const cardTitle = {
   margin: 0, fontSize: 14, fontWeight: 700, color: COLORS.text, letterSpacing: '-0.01em',
 };
 const statRow = {
-  display: 'flex', gap: 12, padding: '0 16px 12px', flexWrap: 'wrap',
+  display: 'flex', gap: 12, paddingBottom: 12, flexWrap: 'wrap',
 };
 const badge = {
   display: 'inline-flex', alignItems: 'center', gap: 4,

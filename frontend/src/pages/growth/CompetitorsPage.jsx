@@ -15,6 +15,7 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 import toast from 'react-hot-toast';
 
 import PageHeader from '../../components/layout/PageHeader';
+import PageContainer from '../../components/layout/PageContainer';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
@@ -41,7 +42,7 @@ export default function CompetitorsPage() {
   useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader
         title="Competitors"
         subtitle="Track public profile metrics and benchmark your client against them"
@@ -50,7 +51,7 @@ export default function CompetitorsPage() {
 
       <div style={{
         display: 'grid', gridTemplateColumns: '320px minmax(0, 1fr)',
-        gap: 16, padding: '0 24px',
+        gap: 16,
       }} className="comp-grid">
         <Card padding="none" style={{ overflow: 'hidden', alignSelf: 'flex-start' }}>
           {loading && <div style={{ padding: 16, color: 'var(--text-tertiary)' }}>
@@ -115,7 +116,7 @@ export default function CompetitorsPage() {
         @keyframes ds-spin { to { transform: rotate(360deg); } }
         @media (max-width: 1024px) { .comp-grid { grid-template-columns: 1fr !important; } }
       `}</style>
-    </div>
+    </PageContainer>
   );
 }
 

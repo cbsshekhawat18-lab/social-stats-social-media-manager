@@ -82,7 +82,8 @@ describe('TelegramSettingsPage', () => {
     render(<TelegramSettingsPage />);
     fireEvent.click(await screen.findByRole('button', { name: /Re-register webhook/ }));
     await waitFor(() => expect(screen.getAllByText('Webhook not registered: bad URL').length).toBeGreaterThan(0));
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // The saved reason is shown as text, never as a garbled object.
+    expect(document.body.textContent).not.toMatch(/object Object/);
 
     telegramAPI.refreshWebhook.mockResolvedValueOnce({ data: { ok: true, connected: true, bot: BOT } });
     fireEvent.click(screen.getByRole('button', { name: /Re-register webhook/ }));

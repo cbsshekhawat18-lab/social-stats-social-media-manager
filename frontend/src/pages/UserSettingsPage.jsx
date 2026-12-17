@@ -22,6 +22,7 @@ import {
 import { useAuth } from '../hooks/useAuth';
 import { profileAPI } from '../services/api';
 import PageHeader from '../components/layout/PageHeader';
+import PageContainer from '../components/layout/PageContainer';
 import {
   NotificationsSection,
   AppearanceSection,
@@ -78,7 +79,7 @@ export default function UserSettingsPage() {
   const [tab, setTab] = useState('profile');
 
   return (
-    <div style={s.page}>
+    <PageContainer width={960}>
       <PageHeader title="Settings" subtitle="Manage your account, workspace, and integrations" />
 
       <div className="settings-body" style={s.body}>
@@ -127,7 +128,7 @@ export default function UserSettingsPage() {
           {tab === 'more'          && <CrossLinksSection user={user} />}
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }
 
@@ -730,10 +731,8 @@ function Spinner() {
 // ── Styles ────────────────────────────────────────────────────────────────────
 
 const s = {
-  page: { minHeight: '100vh' },
   body: {
-    display: 'flex', gap: 24, padding: '24px 28px',
-    maxWidth: 960, margin: '0 auto',
+    display: 'flex', gap: 24,
     '@media(max-width:640px)': { flexDirection: 'column' },
   },
   sidebar: {

@@ -34,11 +34,13 @@ export default function PageHeader({ title, subtitle, action, actions, backHref,
         display: 'flex',
         alignItems: 'flex-start',
         justifyContent: 'space-between',
-        gap: 16,
-        background: 'transparent',
+        // When the actions don't fit beside the title (phones, long tab
+        // rows) they move to their own line instead of crushing the title.
+        flexWrap: 'wrap',
+        gap: 12,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flex: 1, minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flex: '1 1 260px', minWidth: 0 }}>
         {backHref && (
           <button
             onClick={() => navigate(backHref)}
@@ -71,7 +73,7 @@ export default function PageHeader({ title, subtitle, action, actions, backHref,
               {eyebrow}
             </div>
           )}
-          <h1 style={{
+          <h1 className="page-header-title" style={{
             margin: 0,
             fontSize: 22,
             fontWeight: 600,
@@ -109,7 +111,11 @@ export default function PageHeader({ title, subtitle, action, actions, backHref,
           )}
         </div>
       </div>
-      {actionContent && <div style={{ flexShrink: 0, display: 'flex', gap: 8, flexWrap: 'wrap' }}>{actionContent}</div>}
+      {actionContent && (
+        <div style={{ flex: '0 1 auto', maxWidth: '100%', minWidth: 0, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {actionContent}
+        </div>
+      )}
     </div>
   );
 }

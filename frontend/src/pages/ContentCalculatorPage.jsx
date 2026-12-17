@@ -8,6 +8,7 @@
  * ========================================================================== */
 import { FilePenLine, Hash, Sparkles, Type } from 'lucide-react';
 import PageHeader from '../components/layout/PageHeader';
+import PageContainer from '../components/layout/PageContainer';
 
 function MetricCard({ icon: Icon, label, value, hint, color }) {
   return (
@@ -26,7 +27,7 @@ function MetricCard({ icon: Icon, label, value, hint, color }) {
 
 export default function ContentCalculatorPage({ clientId }) {
   return (
-    <div style={styles.page}>
+    <PageContainer style={styles.page}>
       <PageHeader
         title="Content Calculator"
         subtitle="Plan stronger captions, measure writing length, and prepare post content before publishing."
@@ -75,7 +76,7 @@ export default function ContentCalculatorPage({ clientId }) {
           placeholder="Write your caption, hook, CTA, or content idea here..."
         />
       </div>
-    </div>
+    </PageContainer>
   );
 }
 

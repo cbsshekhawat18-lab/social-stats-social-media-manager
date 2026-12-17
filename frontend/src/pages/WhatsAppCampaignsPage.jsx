@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 
 import PageHeader from '../components/layout/PageHeader';
+import PageContainer from '../components/layout/PageContainer';
 import { useWhatsAppCampaigns, useWhatsAppTemplates, useWhatsAppLists } from '../hooks/useWhatsApp';
 import { whatsappAPI } from '../services/api';
 
@@ -37,7 +38,7 @@ export default function WhatsAppCampaignsPage() {
   const [detailId, setDetailId] = useState(null);
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader
         title="Campaigns"
         subtitle={`${data?.length || 0} campaigns`}
@@ -48,8 +49,9 @@ export default function WhatsAppCampaignsPage() {
         }
       />
 
-      <div style={{ padding: '0 16px' }}>
-        <div style={card}>
+      <div>
+        {/* The table scrolls sideways on narrow screens instead of the page */}
+        <div style={{ ...card, overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
               <tr>
@@ -109,7 +111,7 @@ export default function WhatsAppCampaignsPage() {
       )}
 
       <style>{`.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
+    </PageContainer>
   );
 }
 

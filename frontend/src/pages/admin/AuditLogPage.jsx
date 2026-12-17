@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { Loader2, Search, FileText } from 'lucide-react';
 
 import PageHeader from '../../components/layout/PageHeader';
+import PageContainer from '../../components/layout/PageContainer';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import EmptyState from '../../components/ui/EmptyState';
@@ -41,13 +42,13 @@ export default function AuditLogPage() {
   ]);
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader
         title="Audit log"
         subtitle="Every write action Social Stats performed on your behalf"
       />
 
-      <div style={{ padding: '0 24px' }}>
+      <div>
         <Card padding="sm" style={{
           padding: 12, marginBottom: 12,
           display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center',
@@ -144,7 +145,7 @@ export default function AuditLogPage() {
       </div>
 
       <style>{`.ds-spin { animation: ds-spin 0.9s linear infinite; } @keyframes ds-spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
+    </PageContainer>
   );
 }
 

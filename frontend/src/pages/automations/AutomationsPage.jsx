@@ -15,6 +15,8 @@ import {
 import toast from 'react-hot-toast';
 
 import PageHeader from '../../components/layout/PageHeader';
+import PageContainer from '../../components/layout/PageContainer';
+import SplitLayout from '../../components/layout/SplitLayout';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
@@ -75,7 +77,7 @@ export default function AutomationsPage() {
   }
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader
         title="Automations"
         subtitle="If this happens, do that — across every connected platform"
@@ -84,10 +86,11 @@ export default function AutomationsPage() {
         </Button>}
       />
 
-      <div style={{
-        display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px',
-        gap: 16, padding: '0 24px',
-      }} className="automations-grid">
+      <SplitLayout
+        asideWidth={320}
+        stickyAside
+        aside={<TemplatesSidebar onPick={(tpl) => { setEditing(tpl); setShowBuilder(true); }} />}
+      >
         <div>
           {loading && (
             <div style={{ padding: 32, textAlign: 'center' }}>
@@ -99,7 +102,7 @@ export default function AutomationsPage() {
               <EmptyState
                 icon={Zap}
                 title="No automations yet"
-                description="Automations save you from staring at the inbox. Pick a template on the right or build one from scratch."
+                description="Automations save you from staring at the inbox. Start from a template or build one from scratch."
                 action={<Button icon={Plus} onClick={() => { setEditing(null); setShowBuilder(true); }}>
                   Build a rule
                 </Button>}
@@ -114,8 +117,7 @@ export default function AutomationsPage() {
           ))}
         </div>
 
-        <TemplatesSidebar onPick={(tpl) => { setEditing(tpl); setShowBuilder(true); }} />
-      </div>
+      </SplitLayout>
 
       {showBuilder && (
         <RuleBuilder
@@ -128,11 +130,8 @@ export default function AutomationsPage() {
       <style>{`
         .ds-spin { animation: ds-spin 0.9s linear infinite; }
         @keyframes ds-spin { to { transform: rotate(360deg); } }
-        @media (max-width: 1024px) {
-          .automations-grid { grid-template-columns: 1fr !important; }
-        }
       `}</style>
-    </div>
+    </PageContainer>
   );
 }
 
@@ -216,8 +215,7 @@ function TemplatesSidebar({ onPick }) {
   }, []);
 
   return (
-    <Card padding="none" style={{ overflow: 'hidden', alignSelf: 'flex-start',
-                                   position: 'sticky', top: 'calc(var(--topbar-height) + 16px)' }}>
+    <Card padding="none" style={{ overflow: 'hidden' }}>
       <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-subtle)',
                     display: 'flex', alignItems: 'center', gap: 8 }}>
         <Sparkles size={14} color="var(--brand-primary-hover)" />

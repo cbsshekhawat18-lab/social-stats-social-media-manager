@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { clientsAPI } from '../services/api';
 import { ArrowLeft } from 'lucide-react';
 import PageHeader from '../components/layout/PageHeader';
+import PageContainer from '../components/layout/PageContainer';
 
 export default function EditClientPage({ clientId, onSelectClient }) {
   const navigate       = useNavigate();
@@ -80,7 +81,7 @@ export default function EditClientPage({ clientId, onSelectClient }) {
   if (loading) return <div style={styles.loading}>Loading…</div>;
 
   return (
-    <div style={styles.page}>
+    <PageContainer width="sm">
       <PageHeader
         title="Edit User"
         subtitle="Update user details"
@@ -156,12 +157,11 @@ export default function EditClientPage({ clientId, onSelectClient }) {
           </div>
         </form>
       </div>
-    </div>
+    </PageContainer>
   );
 }
 
 const styles = {
-  page:     { padding: '28px 32px', maxWidth: 700, margin: '0 auto' },
   loading:  { padding: 60, textAlign: 'center', color: 'var(--text-tertiary)' },
   backBtn: {
     padding: '8px 16px', borderRadius: 8, border: '1.5px solid var(--border-default)',

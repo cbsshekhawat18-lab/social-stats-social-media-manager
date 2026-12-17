@@ -15,6 +15,7 @@ import { Youtube } from '../../components/ui/BrandIcons';
 import toast from 'react-hot-toast';
 
 import PageHeader from '../../components/layout/PageHeader';
+import PageContainer from '../../components/layout/PageContainer';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
@@ -42,7 +43,7 @@ export default function VideoStudioPage() {
   const [tab, setTab] = useState('trim');
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader
         title="Video Studio"
         subtitle="Trim, resize, capture thumbnails, and publish to YouTube"
@@ -52,7 +53,6 @@ export default function VideoStudioPage() {
         display: 'grid',
         gridTemplateColumns: 'minmax(0, 1fr) 380px',
         gap: 16,
-        padding: '0 24px',
       }}>
         {/* ── Player + derived assets ─────────────────────────────── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -145,7 +145,7 @@ export default function VideoStudioPage() {
           .vs-grid > div:last-child { position: static !important; }
         }
       `}</style>
-    </div>
+    </PageContainer>
   );
 }
 

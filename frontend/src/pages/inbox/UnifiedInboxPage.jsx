@@ -15,6 +15,7 @@ import {
 import toast from 'react-hot-toast';
 
 import PageHeader from '../../components/layout/PageHeader';
+import PageContainer from '../../components/layout/PageContainer';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
@@ -88,14 +89,13 @@ export default function UnifiedInboxPage() {
   }, [activeId]);
 
   return (
-    <div style={{ paddingBottom: 0 }}>
+    <PageContainer flush>
       <PageHeader title="Inbox" subtitle="Comments, DMs and mentions across every platform" />
 
       <div className="inbox-grid" style={{
         display: 'grid',
         gridTemplateColumns: '240px 340px minmax(0, 1fr)',
         gap: 0,
-        padding: '0 24px',
         height: 'calc(100vh - 160px)',
       }}>
         {/* ── LEFT: filters ─────────────────────────────────────────── */}
@@ -130,7 +130,7 @@ export default function UnifiedInboxPage() {
           .inbox-grid > div:nth-child(2) { display: flex !important; height: 60vh; }
         }
       `}</style>
-    </div>
+    </PageContainer>
   );
 }
 

@@ -11,6 +11,7 @@ import { Image as ImageIcon, Video, Trash2, Upload, Search, Loader2, Folder } fr
 import toast from 'react-hot-toast';
 
 import PageHeader from '../../components/layout/PageHeader';
+import PageContainer from '../../components/layout/PageContainer';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
@@ -89,7 +90,7 @@ export default function MediaLibraryPage() {
   }
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader
         title="Media Library"
         subtitle="Reusable photos, videos, and graphics"
@@ -115,7 +116,7 @@ export default function MediaLibraryPage() {
         }
       />
 
-      <div style={{ padding: '0 24px' }}>
+      <div>
         {/* Toolbar */}
         <Card padding="sm" style={{
           display: 'flex', gap: 8, alignItems: 'center',
@@ -192,7 +193,7 @@ export default function MediaLibraryPage() {
       </div>
 
       <style>{`.ds-spin { animation: ds-spin 0.9s linear infinite; } @keyframes ds-spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
+    </PageContainer>
   );
 }
 

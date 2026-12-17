@@ -16,6 +16,7 @@ import {
   XCircle, RefreshCw, Building2, UserCheck, Zap,
 } from 'lucide-react';
 import PageHeader from '../components/layout/PageHeader';
+import PageContainer from '../components/layout/PageContainer';
 
 const STATUS_COLOR = {
   pending:   { text: '#d97706', bg: '#fef3c7', label: 'Pending' },
@@ -107,7 +108,7 @@ export default function AllClientsPage({ onSelectClient }) {
   });
 
   return (
-    <div style={S.page}>
+    <PageContainer width="wide">
       <PageHeader
         title="Clients"
         subtitle={`${clients.length} connected client${clients.length !== 1 ? 's' : ''}`}
@@ -265,7 +266,7 @@ export default function AllClientsPage({ onSelectClient }) {
       <div style={S.section}>
         <div style={S.sectionHeader}>
           <h3 style={S.sectionTitle}>Connected Clients</h3>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 }}>
             {syncMsg && (
               <span style={{ fontSize: 12, color: syncMsg.includes('failed') ? '#dc2626' : '#16a34a', fontWeight: 600 }}>
                 {syncMsg}
@@ -381,12 +382,11 @@ export default function AllClientsPage({ onSelectClient }) {
           </div>
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }
 
 const S = {
-  page:       { padding: '28px 32px', maxWidth: 1400, margin: '0 auto' },
 
   // Stats
   statsRow:   { display: 'flex', gap: 14, marginBottom: 24, flexWrap: 'wrap' },
@@ -446,6 +446,7 @@ const S = {
   section:       { background: 'var(--surface-card)', borderRadius: 16, border: '1px solid #e8edf2', marginBottom: 24, overflow: 'hidden' },
   sectionHeader: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+    flexWrap: 'wrap', gap: 10,
     padding: '16px 20px', borderBottom: '1px solid var(--surface-sunken)',
   },
   sectionTitle:  { margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' },

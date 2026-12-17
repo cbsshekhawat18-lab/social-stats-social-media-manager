@@ -21,6 +21,7 @@ import ROIFunnel from '../components/ui/ROIFunnel';
 import { PLATFORMS } from '../services/platforms';
 import { useClients } from '../hooks/useData';
 import PageHeader from '../components/layout/PageHeader';
+import PageContainer from '../components/layout/PageContainer';
 import SocialPlatformIcon from '../components/ui/SocialPlatformIcon';
 
 // ── Inject styles once ────────────────────────────────────────────────────────
@@ -346,7 +347,7 @@ export default function ROICalculatorPage({ clientId: propClientId }) {
   // No client selected (admin-level page with no clientId prop)
   if (!clientId) {
     return (
-      <div style={pageWrap}>
+      <PageContainer width="wide">
         <PageHeader
           title="ROI Calculator"
           subtitle="Measure the return on your social media investment"
@@ -377,7 +378,7 @@ export default function ROICalculatorPage({ clientId: propClientId }) {
             <p style={{ color: 'var(--text-tertiary)', fontSize: 13, marginTop: 12 }}>No users found.</p>
           )}
         </div>
-      </div>
+      </PageContainer>
     );
   }
 
@@ -390,7 +391,7 @@ export default function ROICalculatorPage({ clientId: propClientId }) {
   }
 
   return (
-    <div style={pageWrap}>
+    <PageContainer width="wide">
       <PageHeader
         title="ROI Calculator"
         subtitle="Measure the return on your social media investment"
@@ -802,12 +803,11 @@ export default function ROICalculatorPage({ clientId: propClientId }) {
           )}
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }
 
 // ── Styles ────────────────────────────────────────────────────────────────────
-const pageWrap     = { padding: '24px 28px', maxWidth: 1400, margin: '0 auto' };
 const clientSelectStyle = { padding: '8px 14px', borderRadius: 10, border: '1.5px solid var(--border-default)', fontSize: 13, background: 'var(--surface-card)', color: 'var(--text-primary)', fontWeight: 600, outline: 'none', minWidth: 200 };
 const twoCol       = { display: 'grid', gridTemplateColumns: '40% 1fr', gap: 24, alignItems: 'flex-start' };
 const leftPanel    = { position: 'sticky', top: 24 };

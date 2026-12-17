@@ -51,9 +51,11 @@ export default function AIFloatingTrigger() {
           onClick={() => setOpen(true)}
           aria-label="Open Social Stats (Cmd+J)"
           title="Social Stats (⌘J)"
+          className="ai-fab"
           style={{
             position: 'fixed',
-            bottom: 'calc(20px + env(safe-area-inset-bottom))',
+            // Above the mobile tab bar when there is one (see common.css).
+            bottom: 'var(--ai-fab-bottom)',
             right: 20,
             zIndex: 950,
             width: 52, height: 52,

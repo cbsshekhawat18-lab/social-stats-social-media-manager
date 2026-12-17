@@ -10,6 +10,7 @@ import { useState, useMemo } from 'react';
 import { Plus, RefreshCw, Trash2, FileType, Loader2, AlertCircle, Send } from 'lucide-react';
 
 import PageHeader from '../components/layout/PageHeader';
+import PageContainer from '../components/layout/PageContainer';
 import { useWhatsAppTemplates } from '../hooks/useWhatsApp';
 import { whatsappAPI } from '../services/api';
 import { safeHtml } from '../utils/sanitize';
@@ -33,7 +34,7 @@ export default function WhatsAppTemplatesPage() {
   const [showDrawer, setShowDrawer] = useState(false);
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader
         title="Templates"
         subtitle={`${data?.length || 0} templates`}
@@ -45,7 +46,7 @@ export default function WhatsAppTemplatesPage() {
         }
       />
 
-      <div style={{ padding: '0 16px' }}>
+      <div>
         {loading && <div style={emptyState}><Loader2 size={14} className="spin" /> Loading…</div>}
         {!loading && (data || []).length === 0 && (
           <div style={emptyState}>
@@ -75,7 +76,7 @@ export default function WhatsAppTemplatesPage() {
       )}
 
       <style>{`.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
+    </PageContainer>
   );
 }
 

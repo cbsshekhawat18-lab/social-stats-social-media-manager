@@ -15,6 +15,7 @@ import {
 import toast from 'react-hot-toast';
 
 import PageHeader from '../../components/layout/PageHeader';
+import PageContainer from '../../components/layout/PageContainer';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
@@ -278,7 +279,7 @@ export default function ComposerPage() {
 
   /* ── Render ────────────────────────────────────────────────────────── */
   return (
-    <div style={{ paddingBottom: 40 }}>
+    <PageContainer>
       <PageHeader
         title={isEditing ? 'Edit Post' : 'New Post'}
         subtitle="Compose once. Publish everywhere."
@@ -307,7 +308,6 @@ export default function ComposerPage() {
         display: 'grid',
         gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
         gap: 16,
-        padding: '0 24px',
       }} className="composer-grid">
         {/* ── LEFT: editor ─────────────────────────────────────────── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -561,7 +561,7 @@ export default function ComposerPage() {
           .composer-grid > div:last-child { position: static !important; }
         }
       `}</style>
-    </div>
+    </PageContainer>
   );
 }
 

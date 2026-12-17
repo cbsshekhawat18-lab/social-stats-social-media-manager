@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Plus, ListChecks, Trash2, Users2, Calendar } from 'lucide-react';
 
 import PageHeader from '../../components/layout/PageHeader';
+import PageContainer from '../../components/layout/PageContainer';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
@@ -22,7 +23,7 @@ export default function ListsPage() {
   const [showCreate, setShowCreate] = useState(false);
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader
         title="Lists"
         subtitle="Segment your contacts into reusable audiences"
@@ -31,7 +32,7 @@ export default function ListsPage() {
         }
       />
 
-      <div style={{ padding: '0 24px' }}>
+      <div>
         {!loading && (lists || []).length === 0 && (
           <Card padding="none" style={{ overflow: 'hidden' }}>
             <EmptyState
@@ -62,7 +63,7 @@ export default function ListsPage() {
           onCreated={() => { setShowCreate(false); refetch(); }}
         />
       )}
-    </div>
+    </PageContainer>
   );
 }
 

@@ -10,6 +10,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Send, Check, CheckCheck, AlertCircle, Loader2, MessageCircle } from 'lucide-react';
 
 import PageHeader from '../components/layout/PageHeader';
+import PageContainer from '../components/layout/PageContainer';
 import { useWhatsAppInbox, useWhatsAppThread } from '../hooks/useWhatsApp';
 import { whatsappAPI } from '../services/api';
 
@@ -33,12 +34,12 @@ export default function WhatsAppInboxPage() {
   }, [conversations, activeId]);
 
   return (
-    <div style={{ paddingBottom: 32 }}>
+    <PageContainer>
       <PageHeader title="Inbox" subtitle="WhatsApp conversations" />
 
       <div style={{
         display: 'grid', gridTemplateColumns: '320px 1fr',
-        gap: 0, padding: '0 16px', height: 'calc(100vh - 130px)',
+        gap: 0, height: 'calc(100vh - 130px)',
       }}>
         {/* Left: Conversations */}
         <aside style={{ ...card, borderRight: 'none', borderRadius: '12px 0 0 12px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
@@ -82,7 +83,7 @@ export default function WhatsAppInboxPage() {
       </div>
 
       <style>{`.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
+    </PageContainer>
   );
 }
 

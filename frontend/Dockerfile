@@ -6,7 +6,11 @@
 #  proxies /api/, /ws/ and /media/ to the backend service so the whole app
 #  is served from one origin.
 # ============================================================================
-FROM node:20-alpine AS build
+# The bundle is the same static files for every CPU, so build it natively on
+# the build machine ($BUILDPLATFORM) instead of under QEMU for each target.
+# Emulated Node crashed the arm64 build ("Illegal instruction") and was slow;
+# only the nginx stage below is built per platform.
+FROM --platform=$BUILDPLATFORM node:20-alpine AS build
 
 WORKDIR /app
 COPY package.json package-lock.json ./

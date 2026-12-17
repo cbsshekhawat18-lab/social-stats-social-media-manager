@@ -193,6 +193,7 @@ from .whatsapp_views import (
     WhatsAppProviderListView,
 )
 from .whatsapp_webhook_views import pinbot_webhook, whatsapp_account_webhook
+from .ai_agent_views import AIAgentConfigView, AIAgentStatsView, AIAgentTestView
 from .telegram_views import (
     TelegramBotView, TelegramBotTestView, TelegramBotRefreshWebhookView, telegram_webhook,
 )
@@ -567,6 +568,9 @@ urlpatterns = [
     path('whatsapp/webhook/<str:webhook_key>/', whatsapp_account_webhook, name='wa_account_webhook'),
 
     # Telegram bot channel
+    path('ai-agent/config/',             AIAgentConfigView.as_view(),             name='ai_agent_config'),
+    path('ai-agent/test/',               AIAgentTestView.as_view(),               name='ai_agent_test'),
+    path('ai-agent/stats/',              AIAgentStatsView.as_view(),              name='ai_agent_stats'),
     path('telegram/bot/',                 TelegramBotView.as_view(),               name='telegram_bot'),
     path('telegram/bot/test/',            TelegramBotTestView.as_view(),           name='telegram_bot_test'),
     path('telegram/bot/refresh_webhook/', TelegramBotRefreshWebhookView.as_view(), name='telegram_bot_refresh_webhook'),

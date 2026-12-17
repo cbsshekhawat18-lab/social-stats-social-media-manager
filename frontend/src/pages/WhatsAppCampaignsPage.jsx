@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 
 import PageHeader from '../components/layout/PageHeader';
+import { WhatsAppOnlyBadge } from '../components/ui/ChannelBadge';
 import PageContainer from '../components/layout/PageContainer';
 import { useWhatsAppCampaigns, useWhatsAppTemplates, useWhatsAppLists } from '../hooks/useWhatsApp';
 import { whatsappAPI } from '../services/api';
@@ -42,6 +43,7 @@ export default function WhatsAppCampaignsPage() {
       <PageHeader
         title="Campaigns"
         subtitle={`${data?.length || 0} campaigns`}
+        meta={[<WhatsAppOnlyBadge key="wa" reason="Broadcast campaigns use Meta-approved WhatsApp templates. Telegram bots can only reply to people who message them first." />]}
         action={
           <button onClick={() => setShowWizard(true)} style={btnPrimary}>
             <Plus size={14} /> New Campaign

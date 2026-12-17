@@ -55,6 +55,16 @@ The same flows can run on a **Telegram bot**
 ([CONNECT_TELEGRAM.md](CONNECT_TELEGRAM.md)). When you publish, **Runs on**
 chooses WhatsApp, Telegram or both.
 
+The **AI agent** (**Messaging → AI Agent**) answers WhatsApp and Telegram
+messages that no flow handles: it uses your knowledge base, saves leads and
+hands the chat to a person when needed. Flows always run first. See
+[AI_AGENT.md](AI_AGENT.md).
+
+Bot pages work across both channels: **Conversations**, **Leads**, the
+**Hand-off queue** and **Analytics** have a channel filter, each flow card shows
+where it **Runs on**, and **Test mode** can simulate a WhatsApp or a Telegram
+customer. **Contacts** has a WhatsApp and a Telegram tab.
+
 
 ### Agency marketplace
 A two-sided directory: end users can browse and invite an agency to manage their

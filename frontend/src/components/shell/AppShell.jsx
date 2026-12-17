@@ -23,6 +23,7 @@ import SkipLink from '../ui/SkipLink';
 import ThemeToggle from '../ui/ThemeToggle';
 import useBreakpoint from '../../hooks/useBreakpoint';
 import { useAuth } from '../../hooks/useAuth';
+import { useAppStore, useCurrentClient } from '../../stores/appStore';
 
 /**
  * Root layout shell. Replaces the inline layout logic in App.js.
@@ -39,6 +40,12 @@ export default function AppShell({ children, isAdmin }) {
   const reducedMotion = useReducedMotion();
 
   const basePath = isAdmin ? '/admin' : '/dashboard';
+  // Admin client switcher: the pick is kept in the app store (persisted), and
+  // workspace pages (messaging, AI agent, dashboards) read it from there.
+  const selectedClient = useCurrentClient();
+  const setCurrentClient = useAppStore((st) => st.setCurrentClient);
+  const clearCurrentClient = useAppStore((st) => st.clearCurrentClient);
+  const selectClient = (client) => (client ? setCurrentClient(client) : clearCurrentClient());
   const currentModule = useMemo(() => deriveModule(location.pathname, basePath), [location.pathname, basePath]);
 
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -128,6 +135,8 @@ export default function AppShell({ children, isAdmin }) {
           module={currentModule}
           basePath={basePath}
           isAdmin={isAdmin}
+          selectedClient={selectedClient}
+          onSelectClient={selectClient}
         />
       )}
 
@@ -376,8 +385,15 @@ function deriveModule(pathname, basePath) {
   const rest = pathname.startsWith(basePath) ? pathname.slice(basePath.length) : pathname;
   const seg = rest.split('/').filter(Boolean)[0];
   if (seg === 'analytics' || seg === 'messaging' || seg === 'ads') return seg;
+  // The admin bot pages live outside /admin/messaging but are listed in the
+  // Messaging sidebar, so keep that sidebar open on them.
+  if (basePath === '/admin' && ADMIN_MESSAGING_PAGES.has(seg)) return 'messaging';
   return 'analytics';  // default
 }
+
+const ADMIN_MESSAGING_PAGES = new Set([
+  'bot-flows', 'conversations', 'handoff', 'leads', 'ctwa', 'bot-templates', 'bot-knowledge', 'bot-settings',
+]);
 
 function hashHue(s) {
   let h = 0;

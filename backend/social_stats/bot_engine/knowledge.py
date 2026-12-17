@@ -18,7 +18,11 @@ BotKnowledgeDoc rows that best match the customer's message:
   2. Each candidate is cut into passages and scored on keyword overlap
      (title matches weigh more) plus a trigram bonus; the top few are returned.
 
-Deliberately simple: no embeddings, no external service.
+Optional semantic search: when VOYAGE_API_KEY is set (see embeddings.py),
+each document's passages are embedded by a Celery task on save, and
+`retrieve` blends cosine similarity with the keyword score (hybrid). Without
+that setting `retrieve` is exactly the keyword search above — no external
+service is called. Any embeddings failure falls back to keyword search.
 """
 from __future__ import annotations
 
@@ -161,6 +165,20 @@ def _score(tokens: list[str], title: str, text: str) -> float:
 
 
 def retrieve(client_id: int, query: str, *, limit: int = MAX_PASSAGES) -> list[Passage]:
+    """The passages that best answer `query`, from this client's documents only."""
+    from .embeddings import semantic_search_enabled
+    if not semantic_search_enabled():
+        return keyword_retrieve(client_id, query, limit=limit)
+    try:
+        return hybrid_retrieve(client_id, query, limit=limit)
+    except Exception:  # noqa: BLE001 — never lose answers to an embeddings outage
+        logger.warning('semantic knowledge search failed for client=%s; using keyword search',
+                       client_id, exc_info=True)
+        return keyword_retrieve(client_id, query, limit=limit)
+
+
+def keyword_retrieve(client_id: int, query: str, *, limit: int = MAX_PASSAGES) -> list[Passage]:
+    """Keyword + trigram retrieval (the behaviour without semantic search)."""
     tokens = keywords(query)
     if not tokens or not client_id:
         return []
@@ -172,6 +190,87 @@ def retrieve(client_id: int, query: str, *, limit: int = MAX_PASSAGES) -> list[P
                 found.append(Passage(doc.id, doc.title, text, round(score, 3)))
     found.sort(key=lambda p: p.score, reverse=True)
     return found[:limit]
+
+
+# ── Semantic (hybrid) retrieval ───────────────────────────────────────────────
+SEMANTIC_WEIGHT = 0.6        # share of the final score that comes from meaning
+SEMANTIC_MIN = 0.35          # a passage with no shared keyword needs at least this similarity
+MAX_SEMANTIC_PASSAGES = 3000  # per workspace, newest documents first
+QUERY_VECTOR_TTL = 3600
+
+
+def _query_vector(query: str) -> list[float]:
+    import hashlib
+
+    from django.core.cache import cache
+
+    from .embeddings import embed_texts, model_name
+    key = 'kb:qvec:' + hashlib.sha256(f'{model_name()}|{query}'.encode()).hexdigest()[:40]
+    vec = cache.get(key)
+    if vec is None:
+        vec = embed_texts([query], input_type='query')[0]
+        cache.set(key, vec, timeout=QUERY_VECTOR_TTL)
+    return vec
+
+
+def hybrid_retrieve(client_id: int, query: str, *, limit: int = MAX_PASSAGES) -> list[Passage]:
+    """Blend embedding similarity with the keyword score. Passages are the
+    ones stored by `index_knowledge_doc`; a document that is not indexed yet
+    is still found by its keywords."""
+    from ..models import BotKnowledgePassage
+    from .embeddings import cosine
+
+    query = (query or '').strip()
+    if not query or not client_id:
+        return []
+    keyword = keyword_retrieve(client_id, query, limit=limit * 3)
+    rows = list(
+        BotKnowledgePassage.objects
+        .filter(client_id=client_id, embedding__isnull=False)            # tenant-scoped
+        .order_by('-doc__updated_at', 'position')
+        .values_list('doc_id', 'doc__title', 'text', 'embedding')[:MAX_SEMANTIC_PASSAGES]
+    )
+    if not rows:
+        return keyword[:limit]
+    qvec = _query_vector(query)
+
+    top_keyword = max((p.score for p in keyword), default=0.0) or 1.0
+    merged: dict[tuple[int, str], list] = {
+        (p.doc_id, p.text): [p.title, p.score / top_keyword, 0.0] for p in keyword
+    }
+    for doc_id, title, text, embedding in rows:
+        sim = cosine(qvec, embedding or [])
+        key = (doc_id, text)
+        if key in merged:
+            merged[key][2] = sim
+        elif sim >= SEMANTIC_MIN:
+            merged[key] = [title, 0.0, sim]
+
+    found = [
+        Passage(doc_id, title, text,
+                round(SEMANTIC_WEIGHT * max(sim, 0.0) + (1 - SEMANTIC_WEIGHT) * kw, 3))
+        for (doc_id, text), (title, kw, sim) in merged.items()
+    ]
+    found.sort(key=lambda p: p.score, reverse=True)
+    return found[:limit]
+
+
+def knowledge_status(client_id: int) -> dict:
+    """For the UI: is semantic search on, and how much of the knowledge base is indexed."""
+    from ..models import BotKnowledgeDoc, BotKnowledgePassage
+    from .embeddings import model_name, provider, semantic_search_enabled
+
+    enabled = semantic_search_enabled()
+    docs = BotKnowledgeDoc.objects.filter(client_id=client_id)
+    indexed = (BotKnowledgePassage.objects.filter(client_id=client_id, embedding__isnull=False)
+               .values('doc_id').distinct().count()) if enabled else 0
+    return {
+        'semantic_search': enabled,
+        'provider': provider() if enabled else '',
+        'model': model_name() if enabled else '',
+        'documents': docs.count(),
+        'indexed_documents': indexed,
+    }
 
 
 def context_block(passages: list[Passage]) -> str:

@@ -139,3 +139,38 @@ def ask_node_timeout(conversation_id: int, node_id: str, token: str, pinbot=None
         executor.pop_variable('_waiting_for_node')
         executor.advance_to_next(node_id, branch='timeout')
         return 'timed_out'
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=120)
+def index_knowledge_doc(self, doc_id: int) -> str:
+    """Cut a knowledge document into passages and embed them (semantic
+    search). Queued on every save of a BotKnowledgeDoc while semantic search
+    is configured; a no-op otherwise. Old passages are replaced atomically,
+    so search never sees half an index."""
+    from ..models import BotKnowledgeDoc, BotKnowledgePassage
+    from .embeddings import EmbeddingError, embed_texts, model_name, semantic_search_enabled
+    from .knowledge import _passages
+
+    if not semantic_search_enabled():
+        return 'disabled'
+    doc = BotKnowledgeDoc.objects.filter(pk=doc_id).first()
+    if not doc:
+        return 'missing'
+    texts = _passages(f'{doc.title}\n\n{doc.content}' if doc.title else doc.content)
+    texts = [t for t in texts if t.strip()]
+    try:
+        vectors = embed_texts(texts, input_type='document') if texts else []
+    except EmbeddingError as e:
+        logger.warning('knowledge doc %s not indexed: %s', doc_id, e)
+        try:
+            raise self.retry()
+        except self.MaxRetriesExceededError:
+            return 'failed'
+    with transaction.atomic():
+        BotKnowledgePassage.objects.filter(doc_id=doc.id).delete()
+        BotKnowledgePassage.objects.bulk_create([
+            BotKnowledgePassage(doc_id=doc.id, client_id=doc.client_id, position=i, text=text,
+                                embedding=vec, embedding_model=model_name())
+            for i, (text, vec) in enumerate(zip(texts, vectors, strict=True))
+        ])
+    return f'indexed {len(texts)}'

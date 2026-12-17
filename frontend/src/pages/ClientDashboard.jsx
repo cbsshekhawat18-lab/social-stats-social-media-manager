@@ -15,6 +15,7 @@ import { exportPDF } from '../services/exportPDF';
 import StatCard from '../components/ui/StatCard';
 import PlatformTabs from '../components/ui/PlatformTabs';
 import TodayBriefing from '../components/ai/TodayBriefing';
+import MessagingChannelsCard from '../components/dashboard/MessagingChannelsCard';
 import DateRangePicker from '../components/ui/DateRangePicker';
 import { ImpressionsChart, EngagementChart, VideoViewsChart, PlatformCompareChart } from '../components/charts/Charts';
 import { clientsAPI } from '../services/api';
@@ -208,6 +209,13 @@ function OverviewTab(p) {
 
       {/* AI today briefingof comprehensive AI build */}
       {clientId && <TodayBriefing clientId={clientId} basePath={briefingBasePath} />}
+
+      {/* Bot + AI agent activity today, WhatsApp and Telegram side by side */}
+      {clientId && (
+        <div style={{ marginBottom: 20 }}>
+          <MessagingChannelsCard clientId={clientId} basePath={briefingBasePath} />
+        </div>
+      )}
 
       {/* Control bar */}
       <ControlBar

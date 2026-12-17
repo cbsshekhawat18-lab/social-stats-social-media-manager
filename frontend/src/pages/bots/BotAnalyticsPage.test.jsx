@@ -9,7 +9,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-import { AdFunnel, NodeFunnel } from './BotAnalyticsPage';
+import { AdFunnel, ChannelBreakdown, NodeFunnel } from './BotAnalyticsPage';
 
 jest.mock('../../services/api', () => ({ botAPI: {} }));
 jest.mock('recharts', () => ({}));
@@ -66,5 +66,18 @@ describe('AdFunnel', () => {
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3);
     rerender(<MemoryRouter><AdFunnel funnel={{ campaigns: [], totals: {} }} /></MemoryRouter>);
     expect(screen.getByText('No Click-to-WhatsApp campaign is linked to this flow.')).toBeInTheDocument();
+  });
+});
+
+describe('ChannelBreakdown', () => {
+  it('shows WhatsApp and Telegram side by side', () => {
+    render(<ChannelBreakdown byChannel={{
+      whatsapp: { started: 12, completed: 7, handed_off: 1, leads_captured: 4 },
+      telegram: { started: 5, completed: 2, handed_off: 0, leads_captured: 1 },
+    }} />);
+    const rows = screen.getAllByRole('row');
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toHaveTextContent(/WhatsApp\s*12\s*7\s*1\s*4/);
+    expect(rows[2]).toHaveTextContent(/Telegram\s*5\s*2\s*0\s*1/);
   });
 });

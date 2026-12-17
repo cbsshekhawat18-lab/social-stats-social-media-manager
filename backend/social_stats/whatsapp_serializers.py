@@ -203,13 +203,14 @@ class WhatsAppAccountSerializer(serializers.ModelSerializer):
 # ── Contact ───────────────────────────────────────────────────────────────────
 class WhatsAppContactSerializer(serializers.ModelSerializer):
     within_24h_window = serializers.BooleanField(read_only=True)
+    display_name = serializers.CharField(source='safe_display', read_only=True)
 
     class Meta:
         model  = WhatsAppContact
         fields = [
             'id', 'client',
             'phone', 'name', 'email', 'tags', 'custom_fields',
-            'channel', 'username',
+            'channel', 'username', 'display_name',
             'opt_in_status', 'opt_in_source', 'opt_in_at',
             'last_message_at', 'last_inbound_at', 'within_24h_window',
             'created_at', 'updated_at',
@@ -222,7 +223,9 @@ class WhatsAppContactSummarySerializer(serializers.ModelSerializer):
     """Compact representation for nesting inside messages/campaigns."""
     class Meta:
         model  = WhatsAppContact
-        fields = ['id', 'phone', 'name', 'opt_in_status', 'channel', 'username']
+        fields = ['id', 'phone', 'name', 'opt_in_status', 'channel', 'username', 'display_name']
+
+    display_name = serializers.CharField(source='safe_display', read_only=True)
 
 
 # ── Contact List ──────────────────────────────────────────────────────────────

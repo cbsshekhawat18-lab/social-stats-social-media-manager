@@ -22,6 +22,7 @@ import { Check, ChevronDown, Search as SearchIcon } from 'lucide-react';
  *   size:       'sm' | 'md' | 'lg'
  *   disabled:   bool
  *   fullWidth:  default true
+ *   aria-label: accessible name when there's no visible label
  *
  * Multi-select is intentionally NOT covered here — for that, use a chip-input
  * variant (future work). This is the workhorse single-select.
@@ -42,6 +43,7 @@ const Select = forwardRef(function Select(
     id,
     className,
     style,
+    'aria-label': ariaLabel,
   },
   ref,
 ) {
@@ -135,6 +137,7 @@ const Select = forwardRef(function Select(
         type="button"
         role="combobox"
         aria-haspopup="listbox"
+        aria-label={label ? undefined : ariaLabel}
         aria-expanded={open}
         aria-controls={listboxId}
         aria-invalid={error ? true : undefined}

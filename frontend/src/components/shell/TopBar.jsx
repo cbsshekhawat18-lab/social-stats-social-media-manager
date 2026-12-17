@@ -183,6 +183,10 @@ function humanize(seg) {
   // Strip query, IDs that look numeric, then capitalize-ish
   if (/^\d+$/.test(seg)) return `#${seg}`;
   return seg
-    .replace(/-|_/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+    .split(/-|_/)
+    .map((w) => ACRONYMS[w.toLowerCase()] || w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
 }
+
+// Words shown in capitals in the breadcrumb ("ai-agent" → "AI Agent").
+const ACRONYMS = { ai: 'AI', ctwa: 'CTWA', roi: 'ROI', gdpr: 'GDPR', dpdp: 'DPDP' };

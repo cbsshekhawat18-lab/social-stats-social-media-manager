@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Plus, ListChecks, Trash2, Users2, Calendar } from 'lucide-react';
 
 import PageHeader from '../../components/layout/PageHeader';
+import { WhatsAppOnlyBadge } from '../../components/ui/ChannelBadge';
 import PageContainer from '../../components/layout/PageContainer';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
@@ -27,6 +28,7 @@ export default function ListsPage() {
       <PageHeader
         title="Lists"
         subtitle="Segment your contacts into reusable audiences"
+        meta={[<WhatsAppOnlyBadge key="wa" reason="Lists are audiences for WhatsApp campaigns." />]}
         action={
           <Button icon={Plus} onClick={() => setShowCreate(true)}>New List</Button>
         }

@@ -26,6 +26,7 @@ import {
 } from 'recharts';
 
 import { ctwaAPI } from '../../services/api';
+import { WhatsAppOnlyBadge } from '../../components/ui/ChannelBadge';
 import toast from '../../components/ui/toast';
 
 export default function CTWACampaignDetailPage() {
@@ -115,6 +116,7 @@ export default function CTWACampaignDetailPage() {
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
             {camp.name}
           </h1>
+          <div style={{ marginTop: 6 }}><WhatsAppOnlyBadge reason="Click-to-WhatsApp ads open a WhatsApp chat, so these campaigns only start WhatsApp conversations." /></div>
           <div style={{ marginTop: 6, display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 13, color: 'var(--text-secondary)' }}>
             <span>Flow: <Link to={`/admin/bot-flows/${camp.flow}/edit`} style={{ color: 'var(--brand-primary-hover)', fontWeight: 600 }}>{camp.flow_name}</Link></span>
             <span>Meta campaign: <code>{camp.campaign_id}</code></span>

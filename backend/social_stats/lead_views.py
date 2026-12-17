@@ -74,6 +74,8 @@ class LeadViewSet(TenantScopedMixin, viewsets.ModelViewSet):
             qs = qs.filter(source_campaign_id=p['source_campaign_id'])
         if p.get('source_ad_id'):
             qs = qs.filter(source_ad_id=p['source_ad_id'])
+        if p.get('channel') in ('whatsapp', 'telegram'):
+            qs = qs.filter(source_channel=p['channel'])
         if p.get('tag'):
             qs = qs.filter(tags__contains=[p['tag']])
         if p.get('q'):

@@ -14,7 +14,7 @@ export default function TermsOfServicePage() {
       eyebrow="Terms"
       title="Terms of Service"
       effectiveDate="2026-01-01"
-      lastUpdated="2026-04-15"
+      lastUpdated="2026-12-17"
       intro="These Terms govern your use of Social Stats. They are deliberately written in plain English so you can read them all the way through. By signing up for an account, you agree to these terms."
       sections={[
         {
@@ -71,7 +71,7 @@ export default function TermsOfServicePage() {
             <>
               <p>Social Stats is a powerful tool, and powerful tools require responsible use. You agree NOT to:</p>
               <ul>
-                <li>Send spam, mass unsolicited messages, or violate platform-specific (e.g. WhatsApp, Meta) policy.</li>
+                <li>Send spam, mass unsolicited messages, or violate platform-specific (e.g. WhatsApp, Meta, Telegram) policy.</li>
                 <li>Post or distribute content that is illegal, defamatory, hateful, harassing, sexually explicit involving minors, or that infringes intellectual property.</li>
                 <li>Reverse-engineer, decompile, or attempt to bypass our security or rate limits.</li>
                 <li>Use Social Stats to impersonate another person, brand, or organization without authority.</li>
@@ -117,6 +117,11 @@ export default function TermsOfServicePage() {
               <p>
                 Social Stats connects to third-party platforms (Facebook, Instagram, YouTube, Google, LinkedIn, X, WhatsApp, Telegram).
                 Your use of those platforms via Social Stats is also subject to their terms. We are not responsible for:
+              </p>
+              <p>
+                If you turn on the AI agent, it replies to your customers automatically in your name. AI replies can be
+                wrong; you are responsible for the agent&apos;s instructions, the tools you allow it to use, and for
+                reviewing its conversations. Customers can always ask for a person, and the agent then hands the chat to your team.
               </p>
               <ul>
                 <li>Outages, rate limits, or policy changes on third-party platforms.</li>

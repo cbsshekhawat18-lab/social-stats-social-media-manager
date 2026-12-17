@@ -112,7 +112,11 @@ Get these from [linkedin.com/developers](https://www.linkedin.com/developers).
 
 | Variable | Required | Default | What it does |
 |---|---|---|---|
-| `ANTHROPIC_API_KEY` | For AI | placeholder | Powers AI captions, replies, insights, the Cmd/Ctrl+J assistant, and AI-narrated reports. Get one at [console.anthropic.com](https://console.anthropic.com). **Without it, AI surfaces are disabled; everything else works.** |
+| `ANTHROPIC_API_KEY` | For AI | placeholder | Powers AI captions, replies, insights, the Cmd/Ctrl+J assistant, and AI-narrated reports. Get one at [console.anthropic.com](https://console.anthropic.com). **Without it, AI surfaces are disabled; everything else works.** It also powers the [AI agent](AI_AGENT.md) that answers WhatsApp and Telegram messages. |
+| `VOYAGE_API_KEY` | No | empty | Turns on semantic search of the bot knowledge base through [Voyage AI](https://www.voyageai.com/). Empty = keyword search only. Run `python manage.py reindex_knowledge` after setting it. See [AI_AGENT.md](AI_AGENT.md#semantic-knowledge-search-optional). |
+| `VOYAGE_API_BASE_URL` | No | `https://api.voyageai.com/v1` | Voyage API address. |
+| `KNOWLEDGE_EMBEDDINGS_PROVIDER` | No | `voyage` | Embeddings provider. Only `voyage` is supported. |
+| `KNOWLEDGE_EMBEDDINGS_MODEL` | No | `voyage-3.5-lite` | Embeddings model. Changing it means running `reindex_knowledge` again. |
 
 ## WhatsApp
 
@@ -186,7 +190,7 @@ These have working defaults and rarely need changing:
 | `SESSION_COOKIE_SAMESITE` / `CSRF_COOKIE_SAMESITE` | `Lax` | Cookie SameSite policy. |
 | `FACEBOOK_SOCIAL_APP_ID` / `FACEBOOK_SOCIAL_APP_SECRET` | falls back to `META_APP_ID` / `META_APP_SECRET` | App credentials for "Sign in with Facebook" (app login, separate from connecting a Page). |
 | `AI_MONTHLY_BUDGET_USD` | `500` | Monthly AI spend cap. |
-| `AI_PER_CLIENT_DAILY_LIMIT` | `100` | Per-client daily AI request cap. |
+| `AI_PER_CLIENT_DAILY_LIMIT` | `100` | Per-client daily AI request cap. AI agent replies count toward it. |
 | `AI_DEFAULT_MODEL` | `claude-sonnet-4-6` | Default Claude model. |
 | `AI_FAST_MODEL` | `claude-haiku-4-5-20251001` | Fast/cheap model for light tasks. |
 | `AI_DEEP_MODEL` | `claude-opus-4-7` | Highest-capability model for deep tasks. |

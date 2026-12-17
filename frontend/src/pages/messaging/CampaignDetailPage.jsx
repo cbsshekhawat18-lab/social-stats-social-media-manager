@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 
 import PageHeader from '../../components/layout/PageHeader';
+import { WhatsAppOnlyBadge } from '../../components/ui/ChannelBadge';
 import PageContainer from '../../components/layout/PageContainer';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
@@ -89,6 +90,7 @@ export default function CampaignDetailPage() {
         title={campaign.name}
         subtitle={`${campaign.template_name} → ${campaign.contact_list_name}`}
         backHref="../campaigns"
+        meta={[<WhatsAppOnlyBadge key="wa" />]}
         action={
           <div style={{ display: 'flex', gap: 8 }}>
             {campaign.status === 'running' && (

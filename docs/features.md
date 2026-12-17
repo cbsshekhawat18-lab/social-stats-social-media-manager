@@ -108,7 +108,24 @@ Everything else works without one.
 - **Inbox.** Unhandled messages land in the unified inbox, and replies go out
   through the bot. `/stop` and `/start` opt users out and back in.
 
+- **Everywhere in the bot pages.** Conversations, leads, the hand-off queue,
+  analytics and contacts filter or split by channel, and test mode simulates
+  a Telegram customer.
+
 [Connect Telegram](CONNECT_TELEGRAM.md) covers the bot and the webhook.
+
+## AI agent
+
+- **Answers what flows don't.** Claude replies to WhatsApp and Telegram
+  messages no flow handles, in your tone, using your knowledge base.
+- **Does useful work, safely.** Saves leads, tags contacts, runs read-only
+  lookups you configure, and hands the chat to a person on request or when
+  it can't help.
+- **Under your control.** Per-channel switch, working hours, reply limits, a
+  monthly budget, and a dry-run test chat.
+- **Optional semantic search** of the knowledge base with Voyage AI.
+
+[AI agent](AI_AGENT.md) covers setup, safety and the API.
 
 ## Agencies
 

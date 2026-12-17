@@ -31,13 +31,15 @@ from ..bot_models import NODE_TYPES
 DROP_STATUSES = ('abandoned', 'failed', 'exited')
 
 
-def _conversations(flow, days: Optional[int] = None):
+def _conversations(flow, days: Optional[int] = None, channel: Optional[str] = None):
     from ..models import BotConversation
     qs = (BotConversation.objects
           .filter(client_id=flow.client_id, flow=flow)
           .exclude(trigger_metadata__has_key='out_of_hours'))   # never ran the flow
     if days:
         qs = qs.filter(started_at__gte=timezone.now() - timedelta(days=days))
+    if channel:
+        qs = qs.filter(contact__channel=channel)
     return qs
 
 
@@ -68,11 +70,11 @@ def _graph_order(nodes: list, edges: list, start_id: str) -> list[str]:
     return order + [i for i in ids if i not in seen]
 
 
-def node_funnel(flow, days: Optional[int] = None) -> list[dict]:
+def node_funnel(flow, days: Optional[int] = None, channel: Optional[str] = None) -> list[dict]:
     from ..models import BotConversationStep
     from .runner import published_version_of
 
-    convs = _conversations(flow, days)
+    convs = _conversations(flow, days, channel)
 
     entered = dict(
         BotConversationStep.objects
@@ -127,15 +129,17 @@ def _per(amount: float, count: int) -> Optional[float]:
     return round(amount / count, 2) if count and amount else None
 
 
-def ctwa_funnel(flow, days: Optional[int] = None) -> dict:
+def ctwa_funnel(flow, days: Optional[int] = None, channel: Optional[str] = None) -> dict:
     """Ad click → conversation → lead → converted, per CTWA campaign linked to
     this flow. Spend and clicks come from CTWACampaign (synced from Meta, and
     cumulative — they are not cut to `days`); conversations and leads are
     counted from our own rows."""
     from ..models import CTWACampaign, Lead
 
-    convs = _conversations(flow, days).filter(triggered_via='ctwa_ad')
+    convs = _conversations(flow, days, channel).filter(triggered_via='ctwa_ad')
     leads = Lead.objects.filter(client_id=flow.client_id, source_flow=flow)
+    if channel:
+        leads = leads.filter(source_channel=channel)
     if days:
         leads = leads.filter(created_at__gte=timezone.now() - timedelta(days=days))
 

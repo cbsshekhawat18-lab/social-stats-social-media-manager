@@ -70,7 +70,7 @@ function Hero() {
           transition={{ duration: 0.6, delay: 0.1 }}
           style={{ margin: '0 auto', maxWidth: 640, fontSize: 18, lineHeight: 1.6, color: 'var(--text-secondary)' }}
         >
-          Analytics, content, inbox, WhatsApp campaigns, ads, AI — every client in one beautiful dashboard.
+          Analytics, content, inbox, WhatsApp campaigns, WhatsApp and Telegram bots, ads, AI — every client in one beautiful dashboard.
           List in our marketplace and get inbound leads. Built on trust: every action logged, every permission revocable.
         </motion.p>
         <motion.div

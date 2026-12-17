@@ -187,7 +187,7 @@ export default function LegalPageLayout({
           .legal-article a:hover { text-decoration: underline; }
 
           @media (max-width: 980px) {
-            .legal-grid { grid-template-columns: 1fr !important; }
+            .legal-grid { grid-template-columns: minmax(0, 1fr) !important; }
             .legal-toc  { position: static !important; }
             .legal-article { padding: 28px 24px !important; }
           }

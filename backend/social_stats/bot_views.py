@@ -225,19 +225,39 @@ class BotFlowViewSet(TenantScopedMixin, viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'])
     def test(self, request, pk=None):
-        """Trigger the flow against a tester phone (the test mode runs the engine
-        synchronously with a pinbot stand-in if RUN_TEST_MODE is configured;
-        otherwise we let the real Pinbot account send the messages)."""
-        flow = self.get_object()
-        phone = (request.data.get('phone') or '').strip()
-        if not phone:
-            return Response({'error': 'phone is required'}, status=400)
+        """Trigger the flow against a tester and run it to the first wait point.
 
+        WhatsApp (default): `{phone}` — the tester's number; messages go out
+        through the workspace's WhatsApp provider.
+        Telegram: `{channel: 'telegram', contact_id}` — one of this
+        workspace's Telegram contacts (someone who has messaged the bot).
+        """
+        flow = self.get_object()
         from .models import WhatsAppContact
-        contact, _ = WhatsAppContact.objects.get_or_create(
-            client=flow.client, phone=phone,
-            defaults={'name': 'Tester', 'tags': ['__bot_test__']},
-        )
+        channel = request.data.get('channel') or 'whatsapp'
+        if channel == 'telegram':
+            # A Telegram bot can only message people who wrote to it first, so
+            # the tester picks one of this workspace's Telegram contacts.
+            try:
+                contact_id = int(request.data.get('contact_id') or 0)
+            except (TypeError, ValueError):
+                contact_id = 0
+            contact = WhatsAppContact.objects.filter(
+                client=flow.client, channel='telegram', pk=contact_id,
+            ).first()
+            if contact is None:
+                return Response({'error': 'Pick a Telegram contact. Send any message to your bot '
+                                          'from Telegram first so it can reply to you.'}, status=400)
+        elif channel == 'whatsapp':
+            phone = (request.data.get('phone') or '').strip()
+            if not phone:
+                return Response({'error': 'phone is required'}, status=400)
+            contact, _ = WhatsAppContact.objects.get_or_create(
+                client=flow.client, phone=phone,
+                defaults={'name': 'Tester', 'tags': ['__bot_test__']},
+            )
+        else:
+            return Response({'error': 'channel must be whatsapp or telegram'}, status=400)
 
         starting = flow.starting_node_id
         if not starting:
@@ -288,7 +308,20 @@ class BotFlowViewSet(TenantScopedMixin, viewsets.ModelViewSet):
                 days = max(1, min(int(request.query_params['days']), 365))
             except (TypeError, ValueError):
                 days = None
-        convs = BotConversation.objects.filter(flow=flow)
+        channel = request.query_params.get('channel')
+        channel = channel if channel in ('whatsapp', 'telegram') else None
+        all_convs = BotConversation.objects.filter(client_id=flow.client_id, flow=flow)
+        by_channel = {c: {'started': 0, 'completed': 0, 'handed_off': 0, 'leads_captured': 0}
+                      for c in ('whatsapp', 'telegram')}
+        for row in (all_convs.values('contact__channel')
+                    .annotate(started=Count('id'),
+                              completed=Count('id', filter=Q(status='completed')),
+                              handed_off=Count('id', filter=Q(status='handed_off')),
+                              leads_captured=Count('id', filter=Q(lead_captured=True)))):
+            ch = row.pop('contact__channel') or 'whatsapp'
+            if ch in by_channel:
+                by_channel[ch] = row
+        convs = all_convs.filter(contact__channel=channel) if channel else all_convs
         total = convs.count()
         completed = convs.filter(status='completed').count()
         abandoned = convs.filter(status='abandoned').count()
@@ -321,8 +354,10 @@ class BotFlowViewSet(TenantScopedMixin, viewsets.ModelViewSet):
             'top_drop_off_nodes': drop_off.most_common(10),
             'success_funnel':     success_funnel.most_common(20),
             'days':               days,
-            'node_funnel':        bot_analytics.node_funnel(flow, days),
-            'ctwa_funnel':        bot_analytics.ctwa_funnel(flow, days),
+            'channel':            channel,
+            'by_channel':         by_channel,
+            'node_funnel':        bot_analytics.node_funnel(flow, days, channel=channel),
+            'ctwa_funnel':        bot_analytics.ctwa_funnel(flow, days, channel=channel),
         })
 
 
@@ -406,8 +441,13 @@ class BotConversationViewSet(TenantScopedMixin, viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(flow_id=params['flow'])
         if params.get('lead_captured') in ('1', 'true'):
             qs = qs.filter(lead_captured=True)
+        if params.get('channel') in ('whatsapp', 'telegram'):
+            qs = qs.filter(contact__channel=params['channel'])
+        if params.get('triggered_via'):
+            qs = qs.filter(triggered_via=params['triggered_via'])
         if params.get('q'):
-            qs = qs.filter(contact__name__icontains=params['q'])
+            q = params['q']
+            qs = qs.filter(Q(contact__name__icontains=q) | Q(contact__username__icontains=q.lstrip('@')))
         return qs.order_by('-started_at').prefetch_related('steps')
 
     @action(detail=True, methods=['post'])
@@ -442,6 +482,7 @@ class BotConversationViewSet(TenantScopedMixin, viewsets.ReadOnlyModelViewSet):
         Returns conversations in `handed_off` status that are either
         explicitly assigned to the user OR (when `?include_unassigned=1`)
         any handoff in their workspace that hasn't been picked up yet.
+        `?channel=whatsapp|telegram` narrows it to one channel.
         """
         qs = self.get_queryset().filter(status='handed_off')
         include_unassigned = request.query_params.get('include_unassigned') in ('1', 'true')
@@ -545,6 +586,15 @@ class BotKnowledgeDocViewSet(TenantScopedMixin, viewsets.ModelViewSet):
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied('No client context for this user.')
         serializer.save(client_id=client_id, created_by=self.request.user)
+
+    @action(detail=False, methods=['get'], url_path='status')
+    def index_status(self, request):
+        """Is semantic search on, and how much of the knowledge base is indexed."""
+        client_id = self._resolved_client_id()
+        if client_id is None:
+            return Response({'error': 'no client context'}, status=403)
+        from .bot_engine.knowledge import knowledge_status
+        return Response(knowledge_status(client_id))
 
     @action(detail=False, methods=['post'])
     def search(self, request):

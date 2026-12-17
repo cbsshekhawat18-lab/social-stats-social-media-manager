@@ -10,23 +10,38 @@
  * BotAnalyticsPage — per-flow funnel & drop-off analytics.
  *
  * Layout:
- *   - Flow picker at the top
- *   - 5 KPI cards (triggered / completed / handed-off / leads / completion-rate)
+ *   - Flow, channel (WhatsApp / Telegram / all) and period pickers
+ *   - KPI cards (triggered / completed / handed-off / leads / rates)
+ *   - "By channel" breakdown (always both channels, ignores the channel filter)
  *   - Funnel chart (success_funnel — visit count per node, biggest first)
- *   - Drop-off table (top_drop_off_nodes)
+ *   - Node funnel table, Click-to-WhatsApp ad funnel (WhatsApp only)
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
-import {
-  BarChart3, ArrowLeft, Sparkles, ChevronRight,
-} from 'lucide-react';
+import { Sparkles, ChevronRight } from 'lucide-react';
 
+import PageContainer from '../../components/layout/PageContainer';
+import PageHeader from '../../components/layout/PageHeader';
+import Alert from '../../components/ui/Alert';
+import Badge from '../../components/ui/Badge';
+import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import ChannelBadge, { CHANNEL_FILTER_OPTIONS } from '../../components/ui/ChannelBadge';
+import EmptyState from '../../components/ui/EmptyState';
+import Select from '../../components/ui/Select';
 import { botAPI } from '../../services/api';
 import { getNodeMeta } from '../../components/bot/nodeCatalog';
 import toast from '../../components/ui/toast';
+
+const PERIOD_OPTIONS = [
+  { value: '', label: 'All time' },
+  { value: '7', label: 'Last 7 days' },
+  { value: '30', label: 'Last 30 days' },
+  { value: '90', label: 'Last 90 days' },
+];
 
 export default function BotAnalyticsPage() {
   const { id } = useParams();
@@ -37,6 +52,7 @@ export default function BotAnalyticsPage() {
   const [data,     setData]     = useState(null);
   const [loading,  setLoading]  = useState(true);
   const [days,     setDays]     = useState('');   // '' = all time
+  const [channel,  setChannel]  = useState(params.get('channel') || '');   // '' = every channel
 
   // Resolve flow id: route param wins, else query param, else first available
   useEffect(() => {
@@ -49,18 +65,23 @@ export default function BotAnalyticsPage() {
         navigate(`/admin/bot-flows/${params.get('flow')}/analytics`, { replace: true });
       } else if (fs.length > 0) {
         navigate(`/admin/bot-flows/${fs[0].id}/analytics`, { replace: true });
+      } else {
+        setLoading(false);
       }
-    }).catch(() => {});
+    }).catch(() => setLoading(false));
   }, []); // eslint-disable-line
 
   useEffect(() => {
     if (!id) return;
     setLoading(true);
-    Promise.all([botAPI.get(id), botAPI.analytics(id, days ? { days } : undefined)])
+    const q = {};
+    if (days) q.days = days;
+    if (channel) q.channel = channel;
+    Promise.all([botAPI.get(id), botAPI.analytics(id, Object.keys(q).length ? q : undefined)])
       .then(([fr, ar]) => { setFlow(fr.data); setData(ar.data); })
       .catch(() => toast.error('Could not load analytics'))
       .finally(() => setLoading(false));
-  }, [id, days]);
+  }, [id, days, channel]);
 
   const nodesById = useMemo(() => {
     const m = {};
@@ -84,130 +105,135 @@ export default function BotAnalyticsPage() {
     return rows.sort((a, b) => b.count - a.count);
   }, [data, nodesById]);
 
-  return (
-    <div style={{ maxWidth: 1180, margin: '0 auto', padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Link to="/admin/bot-flows" style={{
-        display: 'inline-flex', alignItems: 'center', gap: 4,
-        fontSize: 13, color: 'var(--text-secondary)', textDecoration: 'none', alignSelf: 'flex-start',
-      }}>
-        <ArrowLeft size={14} /> All flows
-      </Link>
+  const flowOptions = flows.map((f) => ({ value: String(f.id), label: `${f.name}${f.is_active ? ' · active' : ''}` }));
 
-      {/* Header + flow picker */}
-      <header style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <span style={{
-          width: 40, height: 40,
-          background: 'var(--brand-primary-glow)', color: 'var(--brand-primary-hover)',
-          borderRadius: 'var(--radius-md)',
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <BarChart3 size={20} strokeWidth={2.2} />
-        </span>
-        <div style={{ flex: 1 }}>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-            Flow analytics
-          </h1>
-          <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>
-            How users move through your flow — and where they drop off.
-          </p>
+  let body;
+  if (loading) body = <Card><p className="table-muted">Loading…</p></Card>;
+  else if (!data || !flow) {
+    body = <EmptyState icon={Sparkles} title="No flow selected" description="Pick a flow above to see analytics." />;
+  } else {
+    body = (
+      <>
+        <div className="stat-strip">
+          <KPI label="Triggered"      n={data.totals.triggered} />
+          <KPI label="Completed"      n={data.totals.completed} tone="success" />
+          <KPI label="Abandoned"      n={data.totals.abandoned} />
+          <KPI label="Handed off"     n={data.totals.handed_off} />
+          <KPI label="Leads captured" n={data.totals.leads_captured} />
+          <KPI label="Completion rate" n={`${data.completion_rate}%`} tone={data.completion_rate >= 50 ? 'success' : 'warning'} />
+          <KPI label="Lead-capture rate" n={`${data.lead_capture_rate}%`} tone={data.lead_capture_rate >= 30 ? 'success' : 'warning'} />
         </div>
-        <select value={id || ''} onChange={(e) => navigate(`/admin/bot-flows/${e.target.value}/analytics`)}
-                style={{
-                  padding: '8px 12px',
-                  background: 'var(--surface-card)', color: 'var(--text-primary)',
-                  border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)',
-                  fontSize: 13, fontFamily: 'inherit',
-                }}>
-          {flows.map((f) => <option key={f.id} value={f.id}>{f.name} {f.is_active ? '· active' : ''}</option>)}
-        </select>
-        <select value={days} onChange={(e) => setDays(e.target.value)} aria-label="Period for the funnels"
-                style={{
-                  padding: '8px 12px',
-                  background: 'var(--surface-card)', color: 'var(--text-primary)',
-                  border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)',
-                  fontSize: 13, fontFamily: 'inherit',
-                }}>
-          <option value="">All time</option>
-          <option value="7">Last 7 days</option>
-          <option value="30">Last 30 days</option>
-          <option value="90">Last 90 days</option>
-        </select>
-      </header>
 
-      {loading ? (
-        <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-tertiary)' }}>Loading…</div>
-      ) : !data || !flow ? (
-        <Empty />
-      ) : (
-        <>
-          {/* KPI cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
-            <KPI label="Triggered"      n={data.totals.triggered} color="var(--brand-primary)" />
-            <KPI label="Completed"      n={data.totals.completed} color="var(--success)" />
-            <KPI label="Abandoned"      n={data.totals.abandoned} color="var(--text-tertiary)" />
-            <KPI label="Handed off"     n={data.totals.handed_off} color="var(--info)" />
-            <KPI label="Leads captured" n={data.totals.leads_captured} color="var(--brand-primary-hover)" />
-            <KPI label="Completion rate" n={`${data.completion_rate}%`}    color={data.completion_rate >= 50 ? 'var(--success)' : 'var(--warning)'} />
-            <KPI label="Lead-capture rate" n={`${data.lead_capture_rate}%`} color={data.lead_capture_rate >= 30 ? 'var(--success)' : 'var(--warning)'} />
+        {data.by_channel && (
+          <Section title="By channel" subtitle="The same flow on each messaging app, for the selected period">
+            <ChannelBreakdown byChannel={data.by_channel} />
+          </Section>
+        )}
+
+        <Section title="Success funnel" subtitle="How many completed conversations passed through each node">
+          {funnelRows.length === 0 ? (
+            <p className="table-muted">No completed conversations yet.</p>
+          ) : (
+            <div style={{ height: Math.max(220, funnelRows.length * 32) }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={funnelRows} layout="vertical" margin={{ top: 4, right: 30, left: 12, bottom: 4 }}>
+                  <XAxis type="number" hide />
+                  <YAxis dataKey="label" type="category" width={140}
+                         tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
+                  <Tooltip
+                    cursor={{ fill: 'var(--surface-sunken)' }}
+                    contentStyle={{
+                      background: 'var(--surface-elevated)',
+                      border: '1px solid var(--border-default)',
+                      borderRadius: 'var(--radius-sm)',
+                      fontSize: 12,
+                    }}
+                  />
+                  <Bar dataKey="count" radius={[0, 4, 4, 0]}>
+                    {funnelRows.map((row, i) => (
+                      <Cell key={i} fill={row.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </Section>
+
+        <Section title="Node funnel"
+                 subtitle="For each step: conversations that reached it, went on, are waiting there now, or stopped there (abandoned, failed or ended early)">
+          <NodeFunnel rows={data.node_funnel || []} />
+        </Section>
+
+        <Section title="Ad funnel"
+                 subtitle="Click-to-WhatsApp campaigns linked to this flow: ad click → conversation → lead → converted"
+                 action={<Badge size="sm" variant="info">WhatsApp only</Badge>}>
+          {channel === 'telegram'
+            ? <Alert variant="info">Click-to-WhatsApp ads only start WhatsApp chats, so there is no ad funnel for Telegram.</Alert>
+            : <AdFunnel funnel={data.ctwa_funnel} />}
+        </Section>
+
+        <div>
+          <Button as={Link} to={`/admin/bot-flows/${id}/edit`} icon={ChevronRight}>Open in editor</Button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <PageContainer width="lg">
+      <PageHeader
+        title="Flow analytics"
+        subtitle="How people move through your flow — and where they drop off."
+        backHref="/admin/bot-flows"
+      />
+      <div style={{ display: 'grid', gap: 16 }}>
+        <Card padding="sm">
+          <div className="filter-row">
+            <div className="filter-row__grow">
+              <Select aria-label="Flow" options={flowOptions} value={id ? String(id) : ''} placeholder="Pick a flow"
+                onChange={(v) => navigate(`/admin/bot-flows/${v}/analytics`)} />
+            </div>
+            <Select aria-label="Channel" options={CHANNEL_FILTER_OPTIONS} value={channel} onChange={setChannel}
+              fullWidth={false} className="filter-row__select" />
+            <Select aria-label="Period for the funnels" options={PERIOD_OPTIONS} value={days} onChange={setDays}
+              fullWidth={false} className="filter-row__select" />
           </div>
+        </Card>
+        {body}
+      </div>
+    </PageContainer>
+  );
+}
 
-          {/* Funnel chart */}
-          <Section title="Success funnel" subtitle="How many completed conversations passed through each node">
-            {funnelRows.length === 0 ? (
-              <Empty subtle>No completed conversations yet.</Empty>
-            ) : (
-              <div style={{ height: Math.max(220, funnelRows.length * 32) }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={funnelRows} layout="vertical" margin={{ top: 4, right: 30, left: 12, bottom: 4 }}>
-                    <XAxis type="number" hide />
-                    <YAxis dataKey="label" type="category" width={140}
-                           tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
-                    <Tooltip
-                      cursor={{ fill: 'var(--surface-sunken)' }}
-                      contentStyle={{
-                        background: 'var(--surface-elevated)',
-                        border: '1px solid var(--border-default)',
-                        borderRadius: 'var(--radius-sm)',
-                        fontSize: 12,
-                      }}
-                    />
-                    <Bar dataKey="count" radius={[0, 4, 4, 0]}>
-                      {funnelRows.map((row, i) => (
-                        <Cell key={i} fill={row.color} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </Section>
+const CHANNEL_METRICS = [
+  ['started', 'Started'],
+  ['completed', 'Completed'],
+  ['handed_off', 'Handed off'],
+  ['leads_captured', 'Leads'],
+];
 
-          {/* Per-node funnel */}
-          <Section title="Node funnel"
-                   subtitle="For each step: conversations that reached it, went on, are waiting there now, or stopped there (abandoned, failed or ended early)">
-            <NodeFunnel rows={data.node_funnel || []} />
-          </Section>
-
-          {/* Ad funnel */}
-          <Section title="Ad funnel"
-                   subtitle="Click-to-WhatsApp campaigns linked to this flow: ad click → conversation → lead → converted">
-            <AdFunnel funnel={data.ctwa_funnel} />
-          </Section>
-
-          {/* Open in editor */}
-          <div>
-            <Link to={`/admin/bot-flows/${id}/edit`} style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6,
-              padding: '8px 14px',
-              background: 'var(--brand-primary)', color: '#fff',
-              border: 'none', borderRadius: 'var(--radius-md)',
-              fontSize: 13, fontWeight: 600, fontFamily: 'inherit', textDecoration: 'none',
-            }}>
-              Open in editor <ChevronRight size={13} />
-            </Link>
-          </div>
-        </>
-      )}
+export function ChannelBreakdown({ byChannel }) {
+  return (
+    <div className="data-grid-wrap">
+      <table className="data-grid">
+        <thead>
+          <tr>
+            <th>Channel</th>
+            {CHANNEL_METRICS.map(([k, label]) => <th key={k} className="data-grid__num">{label}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {['whatsapp', 'telegram'].map((c) => (
+            <tr key={c}>
+              <td><ChannelBadge channel={c} /></td>
+              {CHANNEL_METRICS.map(([k]) => (
+                <td key={k} className="data-grid__num">{num(byChannel?.[c]?.[k])}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -223,7 +249,7 @@ export function NodeFunnel({ rows }) {
     return <Empty subtle>No conversations in this period yet.</Empty>;
   }
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <div className="data-grid-wrap">
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 640 }}>
         <thead>
           <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
@@ -288,7 +314,7 @@ export function AdFunnel({ funnel }) {
         <KPI label="Spend"          n={money(t.spent)}       color="var(--text-primary)" />
         <KPI label="Cost per lead"  n={money(t.cost_per_lead)} color="var(--warning)" />
       </div>
-      <div style={{ overflowX: 'auto' }}>
+      <div className="data-grid-wrap">
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 720 }}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
@@ -335,51 +361,25 @@ function Sub({ children }) {
   return <span style={{ display: 'block', fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 400 }}>{children}</span>;
 }
 
-function KPI({ label, n, color }) {
+function KPI({ label, n, tone }) {
   return (
-    <div style={{
-      padding: 12,
-      background: 'var(--surface-card)',
-      border: '1px solid var(--border-subtle)',
-      borderRadius: 'var(--radius-md)',
-    }}>
-      <div style={{ fontSize: 22, fontWeight: 700, color, fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>{n}</div>
-      <div style={{ marginTop: 4, fontSize: 11, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{label}</div>
-    </div>
+    <Card padding="sm">
+      <div className={`mini-stat__value${tone ? ` mini-stat__value--${tone}` : ''}`}>{n}</div>
+      <div className="mini-stat__label">{label}</div>
+    </Card>
   );
 }
 
-function Section({ title, subtitle, children }) {
+function Empty({ children }) {
+  return <p className="table-muted analytics-empty">{children}</p>;
+}
+
+function Section({ title, subtitle, action, children }) {
   return (
-    <section style={{
-      padding: 14,
-      background: 'var(--surface-card)',
-      border: '1px solid var(--border-subtle)',
-      borderRadius: 'var(--radius-md)',
-    }}>
-      <header style={{ marginBottom: 10 }}>
-        <h2 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{title}</h2>
-        {subtitle && <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-tertiary)' }}>{subtitle}</p>}
-      </header>
+    <Card>
+      <Card.Header title={title} subtitle={subtitle} action={action} />
       {children}
-    </section>
-  );
-}
-
-function Empty({ children, subtle }) {
-  return (
-    <div style={{
-      padding: subtle ? 16 : 36, textAlign: 'center',
-      background: subtle ? 'transparent' : 'var(--surface-card)',
-      border: subtle ? 'none' : '1px dashed var(--border-default)',
-      borderRadius: 'var(--radius-md)',
-      color: 'var(--text-tertiary)', fontSize: 13,
-    }}>
-      {!subtle && <Sparkles size={28} strokeWidth={1.5} style={{ opacity: 0.4 }} />}
-      <div style={{ marginTop: subtle ? 0 : 8 }}>
-        {children || 'Pick a flow above to see analytics.'}
-      </div>
-    </div>
+    </Card>
   );
 }
 

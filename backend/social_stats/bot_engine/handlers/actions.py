@@ -55,45 +55,12 @@ def handle_capture_lead(executor, node):
         if not k.startswith('_') and k not in promoted
     }
 
-    # CTWA source tracking lifted from trigger_metadata
-    tm = conv.trigger_metadata or {}
-
-    lead = Lead.objects.create(
-        client_id=executor.client.id,
-        contact=contact,
-        source_flow=flow,
-        source_conversation=conv,
-        name=name[:200],
-        phone=phone[:30],
-        email=email if '@' in email else '',
-        interest=interest[:200],
-        budget=budget[:100],
-        location=location[:200],
-        custom_fields=custom,
-        source_ad_id=str(tm.get('ad_id') or '')[:100],
-        source_ad_name=str(tm.get('ad_name') or '')[:200],
-        source_campaign_id=str(tm.get('campaign_id') or '')[:100],
-        source_campaign_name=str(tm.get('campaign_name') or '')[:200],
-        source_adset_id=str(tm.get('adset_id') or '')[:100],
-        source_channel=getattr(contact, 'channel', '') or 'whatsapp',
-        tags=tags,
+    lead = create_lead(
+        client=executor.client, contact=contact, conversation=conv, flow=flow,
+        fields={'name': name, 'phone': phone, 'email': email, 'interest': interest,
+                'budget': budget, 'location': location},
+        custom_fields=custom, tags=tags,
     )
-
-    # Record on the conversation
-    conv.lead = lead
-    conv.lead_captured = True
-    conv.save(update_fields=['lead', 'lead_captured'])
-
-    # Bump flow + ctwa-campaign denormalised counters
-    if flow:
-        type(flow).objects.filter(pk=flow.pk).update(
-            total_leads_captured=F('total_leads_captured') + 1,
-        )
-    if tm.get('ctwa_campaign_id'):
-        from ...models import CTWACampaign
-        CTWACampaign.objects.filter(pk=tm['ctwa_campaign_id'], client_id=executor.client.id).update(
-            total_leads=F('total_leads') + 1,
-        )
 
     executor.log_step(node, direction='system', payload={
         'lead_id': lead.id,
@@ -103,6 +70,59 @@ def handle_capture_lead(executor, node):
         }.items() if v]),
         'custom_field_count': len(custom),
     })
+    return executor.advance_to_next(node['id'])
+
+
+def create_lead(*, client, contact, conversation, flow=None, fields: dict,
+                custom_fields: dict | None = None, tags: list | None = None,
+                source: str = 'bot') -> Lead:
+    """Create a Lead for `contact` in `client` and do everything that goes
+    with it: link it to the conversation, bump the flow / CTWA counters, push
+    it to Meta CAPI, notify the team and publish `lead.captured`.
+
+    Shared by the `capture_lead` node and the AI agent's capture_lead tool.
+    The caller has already resolved the field values; `source_channel`
+    always comes from the contact.
+    """
+    tm = (conversation.trigger_metadata if conversation else None) or {}
+    email = str(fields.get('email') or '')
+
+    lead = Lead.objects.create(
+        client_id=client.id,
+        contact=contact,
+        source_flow=flow,
+        source_conversation=conversation,
+        name=str(fields.get('name') or '')[:200],
+        phone=str(fields.get('phone') or '')[:30],
+        email=email if '@' in email else '',
+        interest=str(fields.get('interest') or '')[:200],
+        budget=str(fields.get('budget') or '')[:100],
+        location=str(fields.get('location') or '')[:200],
+        custom_fields=custom_fields or {},
+        source_ad_id=str(tm.get('ad_id') or '')[:100],
+        source_ad_name=str(tm.get('ad_name') or '')[:200],
+        source_campaign_id=str(tm.get('campaign_id') or '')[:100],
+        source_campaign_name=str(tm.get('campaign_name') or '')[:200],
+        source_adset_id=str(tm.get('adset_id') or '')[:100],
+        source_channel=getattr(contact, 'channel', '') or 'whatsapp',
+        tags=list(tags or []),
+    )
+
+    if conversation is not None:
+        conversation.lead = lead
+        conversation.lead_captured = True
+        conversation.save(update_fields=['lead', 'lead_captured'])
+
+    # Bump flow + ctwa-campaign denormalised counters
+    if flow:
+        type(flow).objects.filter(pk=flow.pk).update(
+            total_leads_captured=F('total_leads_captured') + 1,
+        )
+    if tm.get('ctwa_campaign_id'):
+        from ...models import CTWACampaign
+        CTWACampaign.objects.filter(pk=tm['ctwa_campaign_id'], client_id=client.id).update(
+            total_leads=F('total_leads') + 1,
+        )
 
     try:
         from ...meta_capi_tasks import push_capi_lead
@@ -112,7 +132,7 @@ def handle_capture_lead(executor, node):
         pass
 
     try:
-        _notify_lead_captured(executor, lead)
+        _notify_lead_captured(client, contact, conversation, flow, lead)
     except Exception:
         pass
 
@@ -123,44 +143,40 @@ def handle_capture_lead(executor, node):
             client=lead.client,
             actor=None,  # bot capture has no human actor
             actor_type='system',
-            payload={'lead_id': lead.id, 'source': 'bot'},
+            payload={'lead_id': lead.id, 'source': source},
         )
     except Exception:
         pass
+    return lead
 
-    return executor.advance_to_next(node['id'])
 
-
-def _notify_lead_captured(executor, lead) -> None:
+def _notify_lead_captured(client, contact, conversation, flow, lead) -> None:
     """Fan a 'bot_lead_captured' event to the lead's assignee, falling back to
     the workspace owner. The dispatcher writes the in-app row + emails (when
     the user has email enabled for this event)."""
     from django.conf import settings
     from ...notification_dispatcher import dispatch as dispatch_notification
 
-    recipient = lead.assigned_to
-    if not recipient:
-        owner = getattr(executor.client, 'owner_user', None)
-        recipient = owner
+    recipient = lead.assigned_to or getattr(client, 'owner_user', None)
     if not recipient:
         return
 
     frontend = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')
-    contact_label = lead.name or lead.phone or executor.contact.display_label
-    flow_name = executor.flow.name if executor.flow else 'a flow'
+    contact_label = lead.name or lead.phone or contact.display_label
+    origin = flow.name if flow else 'The AI agent'
 
     dispatch_notification(
         recipient,
         event_type='bot_lead_captured',
         title=f'New lead: {contact_label}',
-        body=(f'{flow_name} just captured a lead from '
-              f'{lead.source_campaign_name or "an ad"}. '
+        body=(f'{origin} just captured a lead from '
+              f'{lead.source_campaign_name or ("Telegram" if contact.channel == "telegram" else "an ad")}. '
               f'Quality score: {lead.quality_score}.'),
         data={
             'kind': 'bot_lead_captured',
             'lead_id': lead.id,
-            'flow_id': executor.flow.id if executor.flow else None,
-            'conversation_id': executor.conversation.id,
+            'flow_id': flow.id if flow else None,
+            'conversation_id': conversation.id if conversation else None,
         },
         cta_url=f'{frontend}/admin/leads/{lead.id}',
         cta_label='Open lead',

@@ -14,7 +14,7 @@ export default function PrivacyPolicyPage() {
       eyebrow="Privacy"
       title="Privacy Policy"
       effectiveDate="2026-01-01"
-      lastUpdated="2026-04-15"
+      lastUpdated="2026-12-17"
       intro="Social Stats is built by people who hate dark patterns. This page explains, in plain English, what data we collect, why we need it, and how we keep it safe."
       sections={[
         {
@@ -82,6 +82,11 @@ export default function PrivacyPolicyPage() {
               </p>
               <ul>
                 <li>Your prompts and the relevant context are sent to Anthropic for inference.</li>
+                <li>If you turn on the <strong>AI agent</strong>, messages your customers send on WhatsApp or Telegram, a short
+                  summary of the conversation and matching knowledge-base passages are sent to Anthropic so the agent can reply.
+                  Its tools only act on the customer in that conversation and your own workspace.</li>
+                <li>If you add <strong>lookups</strong> to the AI agent, the agent may call the HTTPS addresses you configured,
+                  with the values it fills in (for example an order number).</li>
                 <li>Anthropic does <strong>not</strong> train models on your content (per their Enterprise terms).</li>
                 <li>Generated drafts stay in your workspace — we don't reuse them across customers.</li>
                 <li>Brand-voice training samples stay in your tenant. They are never blended with another customer's data.</li>
@@ -102,7 +107,8 @@ export default function PrivacyPolicyPage() {
                 <li><strong>SendGrid</strong> — transactional email.</li>
                 <li><strong>Sentry</strong> — error monitoring (PII scrubbed).</li>
                 <li><strong>Your WhatsApp provider</strong> — Meta's WhatsApp Cloud API, Pinbot.ai or another provider, whichever you connect. WhatsApp messages are sent only through the provider you chose.</li>
-                <li><strong>Telegram</strong> — only if you connect a Telegram bot; bot messages and replies are sent through the Telegram Bot API.</li>
+                <li><strong>Telegram</strong> — only if you connect a Telegram bot; bot messages and replies (including AI agent replies) are sent through the Telegram Bot API.</li>
+                <li><strong>Voyage AI</strong> — only if semantic knowledge-base search is turned on (a Voyage API key is configured); the text of your knowledge-base documents and of customer questions is sent to Voyage AI to create search embeddings.</li>
                 <li><strong>Meta / Google / LinkedIn / X</strong> — only when you connect those accounts; we send the minimum data each platform requires for the action you requested.</li>
               </ul>
               <p>A complete, current list lives at <a href="/security#subprocessors">/security#subprocessors</a>.</p>

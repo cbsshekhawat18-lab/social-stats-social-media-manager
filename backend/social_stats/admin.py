@@ -11,7 +11,7 @@ from .models import (
     Client, UserProfile, PlatformCredential, DailyMetric, SyncLog,
     ROISettings, ROIReport,
     CalendarPost, CalendarNote, PostingSchedule, SiteContent, LookupCollection, LookupItem,
-    TelegramBot, TelegramUpdateLog,
+    TelegramBot, TelegramUpdateLog, AIAgentConfig,
 )
 
 @admin.register(Client)
@@ -104,6 +104,15 @@ class LookupCollectionAdmin(admin.ModelAdmin):
     search_fields = ['key', 'title']
     list_filter = ['is_public']
     inlines = [LookupItemInline]
+
+
+# ── AI agent ──────────────────────────────────────────────────────────────────
+@admin.register(AIAgentConfig)
+class AIAgentConfigAdmin(admin.ModelAdmin):
+    list_display = ['client', 'is_enabled', 'model_tier', 'monthly_message_budget', 'updated_at']
+    list_filter = ['is_enabled', 'model_tier']
+    search_fields = ['client__company', 'business_name']
+    readonly_fields = ['created_at', 'updated_at']
 
 
 # ── Telegram ──────────────────────────────────────────────────────────────────

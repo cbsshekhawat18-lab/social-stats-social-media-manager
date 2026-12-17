@@ -6,6 +6,15 @@
  *  Copyright (c) 2026 Chandrabhan Shekhawat / Gigai Kripa Services.
  *  Released under the MIT License — see LICENSE. Keep this notice.
  * ========================================================================== */
+/**
+ * Messaging overview — the Messaging module's home.
+ *
+ *   1. "Messaging today": WhatsApp and Telegram side by side (bot + AI agent
+ *      conversations, leads, open handoffs) with "Connect …" for a channel
+ *      that isn't set up.
+ *   2. WhatsApp: account health, outbound volume, delivery/read rates and
+ *      recent campaigns (campaigns are WhatsApp-only).
+ */
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -15,28 +24,22 @@ import { Send, CheckCheck, Eye, MessageCircle, Settings, ArrowRight } from 'luci
 
 import PageHeader from '../components/layout/PageHeader';
 import PageContainer from '../components/layout/PageContainer';
+import MessagingChannelsCard from '../components/dashboard/MessagingChannelsCard';
+import Badge from '../components/ui/Badge';
+import Button from '../components/ui/Button';
+import Card from '../components/ui/Card';
+import ChannelBadge from '../components/ui/ChannelBadge';
+import EmptyState from '../components/ui/EmptyState';
 import StatCard from '../components/ui/StatCard';
 import { useWhatsAppDashboard, useWhatsAppAccount, useWhatsAppCampaigns } from '../hooks/useWhatsApp';
 import { useAuth } from '../hooks/useAuth';
-
-const COLORS = {
-  primary:   '#00CCF5',
-  primaryD:  '#00A8D8',
-  success:   '#10b981',
-  danger:    '#dc2626',
-  amber:     '#f59e0b',
-  border:    'var(--border-default)',
-  bg:        '#f6f8fc',
-  card:      '#fff',
-  text:      'var(--text-primary)',
-  muted:     'var(--text-secondary)',
-};
+import { useCurrentClientId } from '../stores/appStore';
 
 const QUALITY_BADGE = {
-  GREEN:   { color: '#10b981', bg: '#dcfce7', label: 'Healthy' },
-  YELLOW:  { color: '#f59e0b', bg: '#fef3c7', label: 'Caution' },
-  RED:     { color: '#dc2626', bg: '#fee2e2', label: 'Flagged' },
-  UNKNOWN: { color: 'var(--text-secondary)', bg: 'var(--surface-sunken)', label: 'Unknown' },
+  GREEN:   { variant: 'success', label: 'Healthy' },
+  YELLOW:  { variant: 'warning', label: 'Caution' },
+  RED:     { variant: 'danger',  label: 'Flagged' },
+  UNKNOWN: { variant: 'default', label: 'Unknown' },
 };
 
 const TIER_LABEL = {
@@ -46,12 +49,18 @@ const TIER_LABEL = {
   TIER_UNLIMITED: 'Unlimited',
 };
 
+const CAMPAIGN_STATUS = {
+  draft: 'default', scheduled: 'info', running: 'success', completed: 'info',
+  failed: 'danger', cancelled: 'default', paused: 'warning',
+};
+
 function basePath(role) {
   return (role === 'superadmin' || role === 'staff') ? '/admin' : '/dashboard';
 }
 
 export default function WhatsAppDashboard() {
   const { user } = useAuth();
+  const clientId = useCurrentClientId() || user?.client_id;
   const { data, loading } = useWhatsAppDashboard();
   const { account } = useWhatsAppAccount();
   const { data: campaigns } = useWhatsAppCampaigns();
@@ -63,219 +72,119 @@ export default function WhatsAppDashboard() {
     count: d.count,
   })), [data]);
 
-  if (!account && !loading) {
-    return (
-      <PageContainer>
-        <PageHeader title="WhatsApp" subtitle="WhatsApp Business messaging" />
-        <EmptyState root={root} />
-      </PageContainer>
-    );
-  }
-
   const quality = QUALITY_BADGE[account?.quality_rating || 'UNKNOWN'];
   const tier    = TIER_LABEL[account?.messaging_tier || 'TIER_1K'];
 
   return (
     <PageContainer>
       <PageHeader
-        title="WhatsApp"
-        subtitle={account?.phone_number || account?.display_name || 'Cloud API integration'}
-        action={
-          <Link to={`${root}/whatsapp/settings`} style={btnSecondary}>
-            <Settings size={14} /> Settings
-          </Link>
-        }
+        title="Messaging overview"
+        subtitle="WhatsApp and Telegram at a glance"
+        actions={(
+          <>
+            <Button as={Link} to={`${root}/messaging/telegram`} variant="secondary" icon={Send}>Telegram bot</Button>
+            <Button as={Link} to={`${root}/messaging/account`} variant="secondary" icon={Settings}>WhatsApp account</Button>
+          </>
+        )}
       />
 
-      {/* Account status row */}
-      {account && (
-        <div style={{ marginBottom: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ ...badge, background: quality.bg, color: quality.color }}>
-            ● Quality: {quality.label}
-          </span>
-          <span style={{ ...badge, background: '#eef2ff', color: '#4338ca' }}>
-            Tier: {tier}
-          </span>
-        </div>
-      )}
+      <div style={{ display: 'grid', gap: 16 }}>
+        <MessagingChannelsCard clientId={clientId} basePath={root} showOverviewLink={false} />
 
-      {/* Stat cards */}
-      <div style={statRow}>
-        <StatCard label="Today"        value={data?.messages_today || 0}  icon={Send}        color="#0891b2" />
-        <StatCard label="Last 7 days"  value={data?.messages_week || 0}   icon={MessageCircle} color="#2563eb" />
-        <StatCard label="Last 30 days" value={data?.messages_month || 0}  icon={Send}        color="#6366f1" />
-        <StatCard label="Active campaigns" value={data?.active_campaigns || 0} icon={Send}    color="#22c55e" />
-      </div>
-
-      {/* Rates */}
-      <div style={statRow}>
-        <RateCard label="Delivery Rate" value={data?.delivery_rate || 0} icon={CheckCheck} color={COLORS.success} />
-        <RateCard label="Read Rate"     value={data?.read_rate || 0}     icon={Eye}        color="#0891b2" />
-      </div>
-
-      {/* Time series chart */}
-      <div style={{ ...card, marginBottom: 16 }}>
-        <div style={cardHeader}>
-          <h3 style={cardTitle}>Outbound messages — last 30 days</h3>
-        </div>
-        <div style={{ height: 280, padding: '8px 12px 12px' }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={series}>
-              <CartesianGrid stroke="var(--surface-sunken)" vertical={false} />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: COLORS.muted }} />
-              <YAxis tick={{ fontSize: 11, fill: COLORS.muted }} allowDecimals={false} />
-              <Tooltip />
-              <Line type="monotone" dataKey="count" stroke={COLORS.primary} strokeWidth={2.5}
-                    dot={{ r: 3, fill: COLORS.primary }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      {/* Recent campaigns */}
-      <div style={{ ...card, marginBottom: 16 }}>
-        <div style={cardHeader}>
-          <h3 style={cardTitle}>Recent campaigns</h3>
-          <Link to={`${root}/whatsapp/campaigns`} style={linkChip}>
-            View all <ArrowRight size={12} />
-          </Link>
-        </div>
-        {(campaigns || []).length === 0 ? (
-          <div style={emptyRow}>No campaigns yet. Create one from the Campaigns page.</div>
+        {!account && !loading ? (
+          <Card>
+            <Card.Header title={<ChannelBadge channel="whatsapp" />} />
+            <EmptyState
+              compact
+              icon={MessageCircle}
+              title="Connect your WhatsApp Business account"
+              description="Use Meta's WhatsApp Cloud API directly or any Cloud API compatible provider. You'll need its API key, your WABA ID and the phone number ID."
+              action={<Button as={Link} to={`${root}/messaging/account`} icon={ArrowRight}>Set up WhatsApp</Button>}
+            />
+          </Card>
         ) : (
-          <table style={table}>
-            <thead>
-              <tr>
-                <th style={th}>Name</th>
-                <th style={th}>Status</th>
-                <th style={th}>Total</th>
-                <th style={th}>Delivered</th>
-                <th style={th}>Read</th>
-                <th style={th}>Failed</th>
-              </tr>
-            </thead>
-            <tbody>
-              {campaigns.slice(0, 8).map((c) => (
-                <tr key={c.id}>
-                  <td style={td}>{c.name}</td>
-                  <td style={td}><StatusPill status={c.status} /></td>
-                  <td style={td}>{c.total_count}</td>
-                  <td style={td}>{c.delivered_count}</td>
-                  <td style={td}>{c.read_count}</td>
-                  <td style={td}>{c.failed_count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <>
+            <Card padding="sm">
+              <div className="table-badges">
+                <ChannelBadge channel="whatsapp" />
+                <span className="table-muted">{account?.phone_number || account?.display_name || 'Cloud API integration'}</span>
+                {account && <Badge variant={quality.variant} dot>Quality: {quality.label}</Badge>}
+                {account && <Badge variant="info">Tier: {tier}</Badge>}
+              </div>
+            </Card>
+
+            <div className="stat-strip stat-strip--wide">
+              <StatCard label="Sent today"   value={data?.messages_today || 0}  icon={Send} />
+              <StatCard label="Last 7 days"  value={data?.messages_week || 0}   icon={MessageCircle} />
+              <StatCard label="Last 30 days" value={data?.messages_month || 0}  icon={Send} />
+              <StatCard label="Active campaigns" value={data?.active_campaigns || 0} icon={Send} />
+              <StatCard label="Delivery rate" value={`${Number(data?.delivery_rate || 0).toFixed(1)}%`} icon={CheckCheck} />
+              <StatCard label="Read rate"     value={`${Number(data?.read_rate || 0).toFixed(1)}%`} icon={Eye} />
+            </div>
+
+            <Card>
+              <Card.Header title="WhatsApp outbound messages — last 30 days" />
+              <div style={{ height: 280 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={series}>
+                    <CartesianGrid stroke="var(--surface-sunken)" vertical={false} />
+                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} />
+                    <YAxis tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} allowDecimals={false} />
+                    <Tooltip />
+                    <Line type="monotone" dataKey="count" stroke="var(--channel-whatsapp)" strokeWidth={2.5}
+                          dot={{ r: 3, fill: 'var(--channel-whatsapp)' }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+
+            <Card padding="none">
+              <div className="messaging-section-head">
+                <Card.Header
+                  title="Recent campaigns"
+                  subtitle="Broadcast campaigns use approved WhatsApp templates"
+                  action={(
+                    <span className="table-badges">
+                      <Badge size="sm" variant="info">WhatsApp only</Badge>
+                      <Button as={Link} to={`${root}/messaging/campaigns`} variant="ghost" size="sm" icon={ArrowRight}>View all</Button>
+                    </span>
+                  )}
+                />
+              </div>
+              {(campaigns || []).length === 0 ? (
+                <p className="table-muted analytics-empty">No campaigns yet. Create one from the Campaigns page.</p>
+              ) : (
+                <div className="data-grid-wrap">
+                  <table className="data-grid">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Status</th>
+                        <th className="data-grid__num">Total</th>
+                        <th className="data-grid__num">Delivered</th>
+                        <th className="data-grid__num">Read</th>
+                        <th className="data-grid__num">Failed</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {campaigns.slice(0, 8).map((c) => (
+                        <tr key={c.id}>
+                          <td>{c.name}</td>
+                          <td><Badge size="sm" variant={CAMPAIGN_STATUS[c.status] || 'default'}>{c.status}</Badge></td>
+                          <td className="data-grid__num">{c.total_count}</td>
+                          <td className="data-grid__num">{c.delivered_count}</td>
+                          <td className="data-grid__num">{c.read_count}</td>
+                          <td className="data-grid__num">{c.failed_count}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          </>
         )}
       </div>
     </PageContainer>
   );
 }
-
-function RateCard({ label, value, icon: Icon, color }) {
-  return (
-    <div style={{ ...card, flex: 1, minWidth: 200, padding: 18 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-        <span style={{
-          width: 32, height: 32, borderRadius: 8,
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          background: `${color}15`, color,
-        }}><Icon size={16} /></span>
-        <span style={{ fontSize: 12, color: COLORS.muted, fontWeight: 700, textTransform: 'uppercase' }}>{label}</span>
-      </div>
-      <div style={{ fontSize: 30, fontWeight: 800, color: COLORS.text, letterSpacing: '-0.03em' }}>
-        {Number(value || 0).toFixed(1)}%
-      </div>
-    </div>
-  );
-}
-
-function StatusPill({ status }) {
-  const map = {
-    draft:     { bg: 'var(--surface-sunken)', color: 'var(--text-secondary)' },
-    scheduled: { bg: '#dbeafe', color: '#1d4ed8' },
-    running:   { bg: '#dcfce7', color: '#15803d' },
-    completed: { bg: '#dbeafe', color: '#1d4ed8' },
-    failed:    { bg: '#fee2e2', color: '#b91c1c' },
-    cancelled: { bg: 'var(--surface-sunken)', color: 'var(--text-secondary)' },
-    paused:    { bg: '#fef3c7', color: '#a16207' },
-  };
-  const { bg, color } = map[status] || map.draft;
-  return <span style={{ ...badge, background: bg, color, fontSize: 11 }}>{status}</span>;
-}
-
-function EmptyState({ root }) {
-  return (
-    <div style={{ padding: '40px 16px', display: 'flex', justifyContent: 'center' }}>
-      <div style={{ ...card, maxWidth: 480, padding: 32, textAlign: 'center' }}>
-        <div style={{
-          width: 64, height: 64, borderRadius: 16,
-          background: 'linear-gradient(135deg, #00CCF5, #00A8D8)',
-          margin: '0 auto 16px',
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <MessageCircle size={28} color="#fff" />
-        </div>
-        <h3 style={{ margin: '0 0 8px', fontSize: 18, color: COLORS.text }}>Connect your WhatsApp Business account</h3>
-        <p style={{ margin: '0 0 16px', color: COLORS.muted, fontSize: 13 }}>
-          Use Meta's WhatsApp Cloud API directly, Pinbot, or any Cloud API compatible provider. You'll need its API key, your WABA ID, and the phone number ID.
-        </p>
-        <Link to={`${root}/whatsapp/settings`} style={btnPrimary}>
-          Set up WhatsApp <ArrowRight size={14} />
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-const card = {
-  background: COLORS.card,
-  borderRadius: 12,
-  border: `1px solid ${COLORS.border}`,
-  overflow: 'hidden',
-};
-const cardHeader = {
-  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-  padding: '14px 16px', borderBottom: `1px solid ${COLORS.border}`,
-};
-const cardTitle = {
-  margin: 0, fontSize: 14, fontWeight: 700, color: COLORS.text, letterSpacing: '-0.01em',
-};
-const statRow = {
-  display: 'flex', gap: 12, paddingBottom: 12, flexWrap: 'wrap',
-};
-const badge = {
-  display: 'inline-flex', alignItems: 'center', gap: 4,
-  padding: '4px 10px', borderRadius: 999, fontSize: 12, fontWeight: 600,
-};
-const linkChip = {
-  display: 'inline-flex', alignItems: 'center', gap: 4,
-  fontSize: 12, fontWeight: 600, color: COLORS.primaryD, textDecoration: 'none',
-};
-const table = {
-  width: '100%', borderCollapse: 'collapse', fontSize: 13,
-};
-const th = {
-  textAlign: 'left', padding: '10px 16px', color: COLORS.muted,
-  fontWeight: 600, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.04em',
-  borderBottom: `1px solid ${COLORS.border}`,
-};
-const td = {
-  padding: '12px 16px', color: COLORS.text, borderBottom: '1px solid var(--surface-sunken)',
-};
-const emptyRow = {
-  padding: '40px 16px', textAlign: 'center', color: COLORS.muted, fontSize: 13,
-};
-const btnPrimary = {
-  display: 'inline-flex', alignItems: 'center', gap: 6,
-  padding: '10px 18px', borderRadius: 10, border: 'none',
-  background: 'linear-gradient(135deg, #00CCF5, #00A8D8)', color: '#fff',
-  fontWeight: 600, fontSize: 13, cursor: 'pointer', textDecoration: 'none',
-};
-const btnSecondary = {
-  display: 'inline-flex', alignItems: 'center', gap: 6,
-  padding: '8px 14px', borderRadius: 8, border: `1px solid ${COLORS.border}`,
-  background: 'var(--surface-card)', color: COLORS.text, fontWeight: 600, fontSize: 13,
-  cursor: 'pointer', textDecoration: 'none',
-};

@@ -23,6 +23,8 @@ import { getNodeMeta, ANSWER_TYPES, FREEFORM_TYPES } from './nodeCatalog';
 import VariableInserter from './VariableInserter';
 import { aiPersonaAPI } from '../../services/api';
 import toast from '../ui/toast';
+import Alert from '../ui/Alert';
+import ChannelBadge from '../ui/ChannelBadge';
 
 export default function NodeInspector({ node, onChange, onDelete, variables = [] }) {
  if (!node) return <EmptyState />;
@@ -59,9 +61,33 @@ export default function NodeInspector({ node, onChange, onDelete, variables = []
  </header>
 
  <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+ <TelegramNote type={node.data.type} />
  <Form type={node.data.type} data={data} patch={patch} variables={variables} />
  <CommonOptions type={node.data.type} data={data} patch={patch} />
  </div>
+ </div>
+);
+}
+
+/**
+ * How a node behaves differently when the same flow runs on Telegram.
+ * Exported for tests.
+ */
+export const TELEGRAM_NOTES = {
+ message_template: 'Telegram has no message templates: the template’s text and buttons go out as a normal message. No approval or 24-hour window is needed there.',
+ message_list: 'Telegram has no list messages: each row becomes a tap button under the message.',
+ message_buttons: 'Shown as tap buttons under the message on Telegram.',
+ message_cta: 'Sent as a message with a link button on Telegram.',
+ ask_location: 'On Telegram people get a “Send my location” button.',
+ wait_delay: 'Telegram has no 24-hour window, so the next message always goes through. On WhatsApp, after 24 hours of silence only templates are delivered.',
+};
+
+export function TelegramNote({ type }) {
+ const note = TELEGRAM_NOTES[type];
+ if (!note) return null;
+ return (
+ <div style={{ marginBottom: 12 }}>
+ <Alert variant="info" title={<ChannelBadge channel="telegram" size="sm" />}>{note}</Alert>
  </div>
 );
 }

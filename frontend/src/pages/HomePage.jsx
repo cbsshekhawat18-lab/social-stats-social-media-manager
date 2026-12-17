@@ -121,7 +121,7 @@ function Hero() {
           }}>
             <Sparkles size={12} style={{ color: '#00CCF5' }} />
             <span style={{ color: 'rgba(255,255,255,0.65)' }}>NEW</span>
-            CTWA Bot Builder is live
+            AI agent for WhatsApp &amp; Telegram
             <ArrowRight size={11} style={{ opacity: 0.6 }} />
           </Link>
         </motion.div>
@@ -370,7 +370,7 @@ function ThreePillars() {
       preview: <InboxPreview /> },
     { icon: Bot, tone: '#34d399', toneSoft: 'rgba(16,185,129,0.10)', label: 'CONVERT',
       title: 'Capture more leads',
-      blurb: 'Run CTWA ads with AI bots that qualify customers 24/7 and route them to your CRM.',
+      blurb: 'Bot flows and an optional AI agent answer on WhatsApp and Telegram, qualify customers around the clock and save them as leads.',
       preview: <BotBuilderPreview /> },
   ];
   return (
@@ -455,7 +455,7 @@ function BentoSection() {
       to: '/product/inbox', tone: 'green', icon: Inbox,
       preview: <InboxPreview /> },
     { id: 'bot-builder', title: 'Bot Builder',
-      description: 'Visual flow editor for CTWA ads.',
+      description: 'Visual flows for WhatsApp and Telegram.',
       to: '/product/bot-builder', tone: 'pink', icon: Bot,
       preview: <BotBuilderPreview /> },
     { id: 'ai-insights', title: 'AI Insights',
@@ -724,6 +724,7 @@ function AIEverywhere() {
     'Predicts best posting times',
     'Detects PR crises before they spread',
     'Captures leads with conversational ads',
+    'Optional AI agent on WhatsApp and Telegram, with tools you choose',
   ];
   return (
     <section style={{ padding: 'clamp(64px, 10vh, 120px) 24px', background: 'var(--surface-page)' }}>

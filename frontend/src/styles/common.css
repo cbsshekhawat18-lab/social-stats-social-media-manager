@@ -178,3 +178,310 @@
   .split-layout--below-768 { grid-template-columns: minmax(0, 1fr); }
   .split-layout--below-768 .split-layout__aside { position: static; }
 }
+
+/* ── ChannelBadge (components/ui/ChannelBadge.jsx) ─────────────────────── */
+.channel-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 5px;
+  border-radius: var(--radius-full, 999px);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  vertical-align: middle;
+  color: var(--text-primary);
+}
+.channel-badge--sm { font-size: 11px; line-height: 16px; padding: 1px 7px 1px 4px; gap: 4px; }
+.channel-badge--icon { padding: 3px; }
+.channel-badge__icon { display: inline-flex; }
+.channel-badge--whatsapp { background: var(--channel-whatsapp-bg); }
+.channel-badge--telegram { background: var(--channel-telegram-bg); }
+
+/* Visually hidden, still read by screen readers. */
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0);
+  white-space: nowrap; border: 0;
+}
+
+/* ── AI Agent page (pages/messaging/AIAgentPage.jsx) ───────────────────── */
+.ai-agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.ai-agent-hours-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 160px) repeat(2, minmax(0, 140px));
+  gap: 10px;
+  align-items: center;
+}
+@media (max-width: 480px) {
+  .ai-agent-hours-row { grid-template-columns: 1fr 1fr; }
+  .ai-agent-hours-row > :first-child { grid-column: 1 / -1; }
+}
+.ai-agent-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  font-size: 13px; color: var(--text-secondary);
+}
+.ai-agent-muted { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.ai-agent-chat {
+  display: flex; flex-direction: column; gap: 10px;
+  min-height: 260px; max-height: 56vh; overflow-y: auto;
+  padding: 12px; border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+.ai-agent-chat__row { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; }
+.ai-agent-chat__row--user { align-items: flex-end; }
+.ai-agent-chat__bubble {
+  max-width: min(80%, 560px);
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: 14px; line-height: 1.45;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--surface-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+}
+.ai-agent-chat__bubble--user {
+  background: var(--brand-primary-soft);
+  border-color: var(--border-focus);
+}
+.ai-agent-chat__composer {
+  display: flex; gap: 8px; margin-top: 12px; align-items: flex-start;
+}
+.ai-agent-chat__composer > :first-child { flex: 1 1 auto; min-width: 0; }
+.ai-agent-tool { width: min(100%, 520px); }
+.ai-agent-tool__head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-primary); flex-wrap: wrap; }
+.ai-agent-tool__body {
+  margin: 8px 0 0; padding: 8px; max-height: 180px; overflow: auto;
+  font-size: 12px; line-height: 1.4;
+  background: var(--surface-sunken); border-radius: var(--radius-sm, 6px);
+  white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-secondary);
+}
+.ai-agent-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+}
+.ai-agent-dl { margin: 0; display: grid; gap: 8px; }
+.ai-agent-dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.ai-agent-dl dt { color: var(--text-secondary); }
+.ai-agent-dl dd { margin: 0; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ai-agent-total { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ── Shared list-page pieces (filters, contact cell, mini stats) ───────── */
+.filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filter-row__grow { flex: 1 1 220px; min-width: 0; }
+.filter-row > * { max-width: 100%; }
+.contact-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.contact-cell__text { display: flex; flex-direction: column; min-width: 0; }
+.contact-cell__name { font-weight: 600; color: var(--text-primary); text-decoration: none; overflow-wrap: anywhere; }
+a.contact-cell__name:hover { text-decoration: underline; }
+.contact-cell__sub { font-size: 11px; color: var(--text-tertiary); }
+.table-muted { font-size: 12px; color: var(--text-tertiary); }
+.table-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.table-link-success { color: var(--success); text-decoration: none; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 3px; }
+.stat-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; }
+.mini-stat__value { font-size: 22px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.mini-stat__label { font-size: 11px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.04em; }
+.filter-row__select { min-width: 150px; flex: 0 1 180px; }
+/* A Select among PageHeader actions: a fixed width, so the row's size is known
+   and the buttons beside it don't wrap. */
+.header-select { width: 170px; flex: 0 0 auto; }
+@media (max-width: 640px) { .filter-row__select { flex: 1 1 100%; } }
+
+/* ── Conversation timeline (bot conversation detail) ───────────────────── */
+.conv-timeline { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.conv-step { display: flex; gap: 8px; padding: 4px 0; min-width: 0; }
+.conv-step--user { flex-direction: row-reverse; }
+.conv-step--system { justify-content: center; }
+.conv-step__avatar {
+  width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--brand-gradient); color: #fff;
+}
+.conv-step--user .conv-step__avatar { background: var(--surface-sunken); color: var(--text-secondary); }
+.conv-bubble {
+  max-width: min(75%, 560px); padding: 8px 12px; font-size: 13px; line-height: 1.45;
+  white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 8px 8px 8px 2px;
+  color: var(--text-primary);
+}
+.conv-bubble--user { background: var(--surface-sunken); border-radius: 8px 8px 2px 8px; }
+.conv-bubble--whatsapp { background: var(--channel-whatsapp-bg); }
+.conv-bubble--telegram { background: var(--channel-telegram-bg); }
+.conv-bubble__type {
+  font-size: 10px; font-weight: 600; opacity: 0.6; font-family: var(--font-mono);
+  text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px;
+}
+.conv-bubble__buttons { margin-top: 6px; display: flex; flex-direction: column; gap: 3px; }
+.conv-bubble__buttons > span {
+  padding: 4px 10px; text-align: center; font-size: 11px; font-weight: 500;
+  background: var(--surface-card); border: 1px solid var(--border-subtle); border-radius: 4px;
+}
+.conv-bubble__time { margin-top: 4px; font-size: 10px; color: var(--text-tertiary); text-align: right; }
+.conv-suggestion {
+  white-space: normal !important; height: auto !important; min-height: 32px;
+  padding-top: 6px !important; padding-bottom: 6px !important;
+  justify-content: flex-start !important; text-align: left;
+}
+.kv-list { margin: 0; display: grid; gap: 6px; }
+.kv-list > div {
+  padding: 6px 8px; background: var(--surface-sunken); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm); font-size: 12px;
+}
+.kv-list dt { color: var(--text-tertiary); font-family: var(--font-mono); font-size: 11px; }
+.kv-list dd { margin: 2px 0 0; color: var(--text-primary); overflow-wrap: anywhere; }
+
+/* ── Handoff queue rows ────────────────────────────────────────────────── */
+.handoff-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.handoff-row {
+  display: flex; align-items: center; gap: 12px; padding: 14px;
+  background: var(--surface-card); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md); text-decoration: none; color: var(--text-primary);
+  transition: var(--transition-fast);
+}
+.handoff-row:hover { border-color: var(--border-default); box-shadow: var(--shadow-xs); }
+.handoff-row:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.handoff-row__text { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.handoff-row__name { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.handoff-row__chevron { color: var(--text-tertiary); flex-shrink: 0; }
+
+/* ── Dense data grid (tables with row selection) ───────────────────────── */
+/* Wide tables scroll inside this box. width: 0 + min-width: 100% keeps the
+   table's width from stretching the grid/flex cells around it (and with them
+   the whole page on phones); the box still fills its parent. position:
+   relative makes it the containing block of absolutely positioned bits in
+   cells (e.g. the hidden checkbox input), so they're clipped too. */
+.data-grid-wrap { overflow-x: auto; width: 0; min-width: 100%; position: relative; }
+.data-grid { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-grid th {
+  padding: 10px 12px; text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--text-tertiary); border-bottom: 1px solid var(--border-subtle); white-space: nowrap;
+}
+.data-grid td { padding: 10px 12px; vertical-align: top; border-bottom: 1px solid var(--border-subtle); color: var(--text-primary); }
+.data-grid tbody tr:last-child td { border-bottom: none; }
+.data-grid tbody tr:hover td { background: var(--surface-sunken); }
+.data-grid__check { width: 36px; }
+.data-grid__num { text-align: right !important; font-variant-numeric: tabular-nums; }
+.lead-source { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+
+/* ── Leads board ───────────────────────────────────────────────────────── */
+.lead-board { display: grid; grid-template-columns: repeat(5, minmax(200px, 1fr)); gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.lead-board__col {
+  background: var(--surface-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+  padding: 10px; display: flex; flex-direction: column; gap: 6px; min-height: 360px;
+}
+.lead-board__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.lead-board__empty { padding: 12px; text-align: center; font-size: 11px; color: var(--text-tertiary); }
+.lead-card {
+  padding: 10px; background: var(--surface-sunken); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm); cursor: grab; display: grid; gap: 4px; min-width: 0;
+}
+.lead-card.is-dragging { opacity: 0.5; }
+.lead-card__interest {
+  font-size: 11px; color: var(--text-secondary);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* ── Key/value detail rows (lead overview) ─────────────────────────────── */
+.detail-rows { margin: 0; }
+.detail-rows__row {
+  display: grid; grid-template-columns: minmax(110px, 160px) minmax(0, 1fr); gap: 16px;
+  padding: 7px 0; border-bottom: 1px solid var(--border-subtle); font-size: 13px;
+}
+.detail-rows__row dt { color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.04em; font-size: 11px; font-weight: 600; }
+.detail-rows__row dd { margin: 0; color: var(--text-primary); overflow-wrap: anywhere; }
+.detail-rows__gap { height: 8px; }
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.activity-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.activity-list__time { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; }
+.activity-list__body { margin-top: 4px; font-size: 13px; color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.contacts-lists { margin-top: 12px; gap: 4px; }
+.contacts-lists__row {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-sunken); font-size: 13px;
+}
+.alert-dismiss {
+  margin-left: auto; flex-shrink: 0; width: 24px; height: 24px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: none; border-radius: var(--radius-sm); color: inherit; cursor: pointer; opacity: 0.75;
+}
+.alert-dismiss:hover { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
+.alert-dismiss:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+
+/* ── Bot flow cards ────────────────────────────────────────────────────── */
+.flow-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+.flow-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.flow-card__head { display: flex; align-items: flex-start; gap: 8px; }
+.flow-card__name {
+  flex: 1; min-width: 0; font-size: 15px; font-weight: 700; color: var(--text-primary);
+  text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.flow-card__name:hover { text-decoration: underline; }
+.flow-card__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.flow-card__stat { text-align: center; padding: 8px 4px; background: var(--surface-sunken); border-radius: var(--radius-sm); }
+.flow-card__stat .mini-stat__value { font-size: 16px; }
+.flow-card__foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.runs-on { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+.mini-stat__value--success { color: var(--success); }
+.mini-stat__value--warning { color: var(--warning); }
+.analytics-empty { padding: 12px 0; text-align: center; margin: 0; }
+
+/* ── Messaging today (dashboards) ──────────────────────────────────────── */
+.messaging-card__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.messaging-card__channel {
+  display: grid; gap: 10px; align-content: start; padding: 12px;
+  background: var(--surface-sunken); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); min-width: 0;
+}
+.messaging-card__stats { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.messaging-card__stats dt { font-size: 11px; color: var(--text-tertiary); line-height: 1.3; }
+.messaging-card__stats dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.messaging-card__connect { display: grid; gap: 8px; justify-items: start; }
+.messaging-card__connect p { margin: 0; }
+.stat-strip--wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; }
+.messaging-section-head { padding: 16px 20px 4px; }
+
+/* ── Bot flow test drawer ──────────────────────────────────────────────── */
+.test-drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); z-index: 1100;
+  background: var(--surface-card); border-left: 1px solid var(--border-subtle); box-shadow: var(--shadow-xl);
+  display: flex; flex-direction: column; animation: bot-test-slide 220ms ease-out;
+}
+.test-drawer__head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border-subtle); }
+.test-drawer__icon {
+  width: 28px; height: 28px; border-radius: var(--radius-sm); background: var(--brand-gradient); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.test-drawer__title { flex: 1; min-width: 0; }
+.test-drawer__title strong { display: block; font-size: 14px; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.test-drawer__setup { padding: 12px 14px; border-bottom: 1px solid var(--border-subtle); display: grid; gap: 10px; }
+.test-drawer__setup p { margin: 0; }
+.test-drawer__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.test-drawer__log { flex: 1; overflow-y: auto; padding: 14px; background: var(--surface-sunken); }
+.test-drawer__log .conv-bubble--user { background: var(--surface-card); border: 1px solid var(--border-subtle); }
+.test-drawer__thinking { display: flex; gap: 6px; align-items: center; padding: 8px 12px; }
+.test-drawer__vars { padding: 10px 14px; border-top: 1px solid var(--border-subtle); display: grid; gap: 6px; }
+.test-drawer__empty { padding: 28px 12px; text-align: center; font-size: 13px; color: var(--text-secondary); }
+.test-drawer__empty p { margin: 0 0 8px; }
+@keyframes ai-loading-pulse { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
+.ai-loading-pulse { animation: ai-loading-pulse 1.4s ease-in-out infinite; }
+@keyframes bot-test-slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .test-drawer, .ai-loading-pulse { animation: none; } }
+
+/* ── Messaging channel connect cards (settings, onboarding) ────────────── */
+.channel-connect-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.channel-connect { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.channel-connect p { margin: 0; }
+.channel-connect__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+/* Onboarding stepper: six labels don't fit side by side on small screens; the
+   step title is shown in the card below, so keep just the icons there. */
+@media (max-width: 860px) {
+  .onboarding-step-text { display: none; }
+}

@@ -15,6 +15,18 @@ import Meta from '../components/Meta';
 
 const RELEASES = [
   {
+    version: 'Unreleased',
+    date: '2026-12-17',
+    title: 'AI agent + Telegram everywhere',
+    entries: [
+      { tag: 'new', text: 'AI agent (Messaging → AI Agent): answers on WhatsApp and Telegram when no bot flow matches. It can save leads, update the contact, search your knowledge base and hand off to your team — only the tools you switch on. Flows always run first.' },
+      { tag: 'new', text: 'Optional semantic search for the knowledge base (needs a Voyage AI key); keyword search stays the default.' },
+      { tag: 'improved', text: 'Telegram shows up wherever a channel does: conversations, handoffs, leads, contacts, inbox, flow analytics and dashboards, with a channel filter.' },
+      { tag: 'improved', text: 'Flow test mode can simulate a run on WhatsApp or Telegram.' },
+      { tag: 'fixed', text: 'Telegram contacts no longer appear as internal "tg:" ids anywhere in the app.' },
+    ],
+  },
+  {
     version: 'v3.2.0',
     date: '2026-04-30',
     title: 'Marketing OS visual refresh',

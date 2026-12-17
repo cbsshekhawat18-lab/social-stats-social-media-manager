@@ -20,6 +20,8 @@ import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import EmptyState from '../../components/ui/EmptyState';
+import ChannelBadge, { contactDisplayName } from '../../components/ui/ChannelBadge';
+import SocialPlatformIcon from '../../components/ui/SocialPlatformIcon';
 import AIReplySuggestions from '../../components/ai/AIReplySuggestions';
 import { useConversations, useConversation } from '../../hooks/useInbox';
 import { inboxAPI } from '../../services/api';
@@ -40,7 +42,7 @@ const PLATFORM_PILLS = [
   { id: 'youtube',            label: 'YT',    color: '#FF0000' },
   { id: 'linkedin',           label: 'LI',    color: '#0A66C2' },
   { id: 'google_my_business', label: 'GMB',   color: '#34A853' },
-  { id: 'telegram',           label: 'TG',    color: '#229ED9' },
+  { id: 'telegram',           label: 'Telegram', color: 'var(--channel-telegram)' },
 ];
 
 const SENTIMENT = {
@@ -295,10 +297,35 @@ function ListColumn({ conversations, activeId, onSelect, loading }) {
   );
 }
 
+const PLATFORM_NAMES = {
+  facebook: 'Facebook', instagram: 'Instagram', youtube: 'YouTube', linkedin: 'LinkedIn',
+  google_my_business: 'Google Business Profile', telegram: 'Telegram', whatsapp: 'WhatsApp',
+};
+function platformName(id) { return PLATFORM_NAMES[id] || id; }
+
+/** Thread name — the server's safe `contact_display` (never "tg:<id>"). */
+export function threadName(t) {
+  return contactDisplayName({
+    contact_display: t.contact_display,
+    contact_name: t.contact_name,
+    contact_channel: t.platform,
+    contact_phone: t.platform === 'telegram' ? '' : t.contact_handle,
+  }) || 'Unknown';
+}
+
+/** "@handle" for the header — skipped for Telegram chat ids (numbers). */
+export function threadHandle(t) {
+  const h = (t.contact_handle || '').trim();
+  if (!h || /^-?\d+$/.test(h) || h.startsWith('tg:')) return '';
+  const at = h.startsWith('@') ? h : `@${h}`;
+  return at === threadName(t) ? '' : at;
+}
+
 function ConversationRow({ conv, active, onClick }) {
   const platform = PLATFORM_PILLS.find((p) => p.id === conv.platform);
   const sent = SENTIMENT[conv.sentiment] || SENTIMENT.unknown;
-  const initial = (conv.contact_name || conv.contact_handle || '?')[0].toUpperCase();
+  const name = threadName(conv);
+  const initial = (name || '?')[0].toUpperCase();
 
   return (
     <button
@@ -328,9 +355,10 @@ function ConversationRow({ conv, active, onClick }) {
           width: 14, height: 14, borderRadius: 999,
           background: 'var(--surface-card)', border: '2px solid var(--surface-card)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 8, fontWeight: 700, color: platform?.color,
+          color: platform?.color,
         }}>
-          {(platform?.label || '?').slice(0, 2)}
+          <SocialPlatformIcon platform={conv.platform} size={10} title={false} />
+          <span className="sr-only">{platformName(conv.platform)}</span>
         </div>
       </div>
 
@@ -342,7 +370,7 @@ function ConversationRow({ conv, active, onClick }) {
             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
             flex: 1,
           }}>
-            {conv.contact_name || conv.contact_handle || 'Unknown'}
+            {name}
           </span>
           {conv.is_starred && <Star size={11} color="var(--warning)" fill="var(--warning)" />}
           {conv.unread_count > 0 && (
@@ -460,20 +488,22 @@ function ThreadColumn({ thread, onAction }) {
           color: '#fff', fontWeight: 700, fontSize: 13,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>
-          {(thread.contact_name || thread.contact_handle || '?')[0].toUpperCase()}
+          {(threadName(thread) || '?')[0].toUpperCase()}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
-            {thread.contact_name || thread.contact_handle || 'Unknown'}
+            {threadName(thread)}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-tertiary)', marginTop: 2 }}>
-            <span style={{ color: platform?.color, fontWeight: 600 }}>{platform?.label}</span>
+            {thread.platform === 'telegram' || thread.platform === 'whatsapp'
+              ? <ChannelBadge channel={thread.platform} size="sm" />
+              : <span style={{ color: platform?.color, fontWeight: 600 }}>{platform?.label}</span>}
             <span>·</span>
             <span>{thread.type}</span>
-            {thread.contact_handle && (
+            {threadHandle(thread) && (
               <>
                 <span>·</span>
-                <span>@{thread.contact_handle}</span>
+                <span>{threadHandle(thread)}</span>
               </>
             )}
           </div>
@@ -506,7 +536,7 @@ function ThreadColumn({ thread, onAction }) {
             clientId={user?.client_id || thread.client}
             messageId={lastInbound.id}
             platform={thread.platform}
-            senderName={thread.contact_name || ''}
+            senderName={threadName(thread)}
             onPick={(text) => setReplyText(text)}
             autoLoad={false}
           />

@@ -296,6 +296,8 @@ def dashboard_today(request):
           "inbox":            {unread, priority, replied_today, avg_reply_minutes},
           "leads":            {new_today, qualified, converted_today, pipeline_value},
           "campaigns":        {running, sent_today, avg_delivery_rate_pct},
+          "messaging":        {by_channel: {whatsapp|telegram: {connected,
+                               conversations_today, leads_today, handoffs_waiting}}},
           "recent_activity":  [{action_type, description, severity, created_at}],
           "pending_approvals":[{id, action_type, requested_by, preview, created_at}],
           "engagement_chart": [{date, engagement, reach}, ...],  # last 30 days
@@ -382,6 +384,8 @@ def dashboard_today(request):
         'avg_delivery_rate_pct':  delivery_rate,
     }
 
+    messaging = _messaging_by_channel(client, today_start)
+
     # ── Recent activity ────────────────────────────────────────────
     activity = list(
         ActivityLog.objects.filter(client=client)
@@ -444,6 +448,7 @@ def dashboard_today(request):
         'inbox':             inbox,
         'leads':             leads,
         'campaigns':         campaigns,
+        'messaging':         messaging,
         'recent_activity':   activity,
         'pending_approvals': approvals_payload,
         'engagement_chart':  chart,
@@ -461,10 +466,46 @@ def _today_zeros() -> dict:
         'inbox':    {'unread': 0, 'priority': 0, 'replied_today': 0, 'avg_reply_minutes': None},
         'leads':    {'new_today': 0, 'qualified': 0, 'converted_today': 0, 'pipeline_value': 0.0},
         'campaigns':{'running': 0, 'sent_today': 0, 'avg_delivery_rate_pct': None},
+        'messaging': {'by_channel': {c: dict(_CHANNEL_ZERO) for c in _MESSAGING_CHANNELS}},
         'recent_activity':   [],
         'pending_approvals': [],
         'engagement_chart':  [],
     }
+
+
+_MESSAGING_CHANNELS = ('whatsapp', 'telegram')
+_CHANNEL_ZERO = {'connected': False, 'conversations_today': 0, 'leads_today': 0, 'handoffs_waiting': 0}
+
+
+def _messaging_by_channel(client, today_start) -> dict:
+    """Bot/agent conversations, leads and open handoffs today, per channel.
+
+    Three grouped queries (not one per channel) plus two existence checks.
+    """
+    from django.db.models import Count
+    from .bot_models import BotConversation, Lead
+    from .models import TelegramBot, WhatsAppAccount
+
+    out = {c: dict(_CHANNEL_ZERO) for c in _MESSAGING_CHANNELS}
+    out['whatsapp']['connected'] = WhatsAppAccount.objects.filter(client=client, is_active=True).exists()
+    out['telegram']['connected'] = TelegramBot.objects.filter(client=client, is_active=True).exists()
+
+    def fold(rows, key, field):
+        for row in rows:
+            channel = row[key] or 'whatsapp'
+            if channel in out:
+                out[channel][field] += row['n']
+
+    convs = BotConversation.objects.filter(client=client)
+    fold(convs.filter(started_at__gte=today_start).values('contact__channel').annotate(n=Count('id')),
+         'contact__channel', 'conversations_today')
+    fold(convs.filter(status='handed_off', handed_off_to_user__isnull=True)
+         .values('contact__channel').annotate(n=Count('id')),
+         'contact__channel', 'handoffs_waiting')
+    fold(Lead.objects.filter(client=client, created_at__gte=today_start)
+         .values('source_channel').annotate(n=Count('id')),
+         'source_channel', 'leads_today')
+    return {'by_channel': out}
 
 
 def _reach_change_pct(client, last30_start, prior30_start):

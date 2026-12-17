@@ -906,6 +906,7 @@ class CalendarPost(models.Model):
     updated_at  = models.DateTimeField(auto_now=True)
     external_id = models.CharField(max_length=300, blank=True)
     notes       = models.TextField(blank=True)
+    tags        = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ['-scheduled_at', '-published_at']
@@ -1951,6 +1952,7 @@ class UnifiedPost(models.Model):
     ai_prompt         = models.TextField(blank=True)
     is_recurring      = models.BooleanField(default=False)
     recurrence_rule   = models.CharField(max_length=500, blank=True, help_text='RFC 5545 RRULE')
+    tags              = models.JSONField(default=list, blank=True, help_text='Free-form labels / campaign names')
     approved_by       = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_unified_posts')
     approved_at       = models.DateTimeField(null=True, blank=True)
 
@@ -2601,6 +2603,13 @@ from .bot_models import (  # noqa: E402,F401
     BotKnowledgePassage,
     AIAgentConfig,
     CTWACampaign,
+)
+
+# ── Content calendar planner (share links, comments, AI preferences) ───
+from .calendar_planner_models import (  # noqa: E402,F401
+    CalendarShareLink,
+    PostComment,
+    UserAIPreference,
 )
 
 # ── security build-out — active session tracking ──────────────────────

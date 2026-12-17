@@ -29,7 +29,11 @@ not request, so the inbox pulls Page comments instead.
 
 - **Composer.** Write a post once, then format it for each platform, with
   brand-voice AI captions one click away.
-- **Content calendar.** Schedule posts; the scheduler runs every minute.
+- **Content calendar.** Day, Week, Month and List views; drag a post to
+  reschedule it (with undo); filter by channel, status, platform and tag;
+  share a read-only plan with a customer for approval; optional AI helpers
+  that only create drafts. The scheduler runs every minute. See
+  [Content calendar](CALENDAR.md).
 - **Client approval.** Agency posts can route through the client's approval
   before they publish.
 - **Queues, media library and video studio** beside the composer.

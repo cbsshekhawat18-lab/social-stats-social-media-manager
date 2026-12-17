@@ -26,6 +26,21 @@ and the keys.
 ![Social Stats: demo sign-in, the analytics page with 90 days of sample data, the dashboard](docs/demo.gif)
 
 <details>
+<summary><strong>Screenshots: content calendar</strong> (sample data)</summary>
+
+| Month view with channels and filters | Week view, dark mode |
+|---|---|
+| ![Content calendar month view with the channel sidebar and status counts](docs/images/calendar-month.png) | ![Content calendar week view in dark mode with 15-minute slots](docs/images/calendar-week-dark.png) |
+| **Composer with the optional AI panel** | **Share a plan for client approval** |
+| ![Composer drawer with the AI assistant panel open](docs/images/calendar-composer-ai.png) | ![Public share page with post previews and Approve / Request changes](docs/images/calendar-share.png) |
+| **List view and bulk actions** | **Post preview, statistics and comments** |
+| ![List view grouped by day](docs/images/calendar-list.png) | ![Post details drawer with a Facebook preview](docs/images/calendar-post-preview.png) |
+
+![The calendar on a phone: month, list and the composer as a bottom sheet](docs/images/calendar-mobile.png)
+
+</details>
+
+<details>
 <summary><strong>Screenshots: AI agent and Telegram everywhere</strong> (sample data)</summary>
 
 | AI agent setup | An AI agent conversation with its tool calls |
@@ -94,6 +109,7 @@ Full guides live on the **[docs site](https://cbsshekhawat18-lab.github.io/socia
 - [AI agent](docs/AI_AGENT.md) — let Claude answer WhatsApp and Telegram messages no flow handles
 - [Going Live](docs/GOING_LIVE.md) — platform app-review & production checklist
 - [User Guide](docs/USER_GUIDE.md) — the three account types and every module
+- [Content calendar](docs/CALENDAR.md) — views, drag and drop, client share links, optional AI
 - [FAQ & Troubleshooting](docs/FAQ_TROUBLESHOOTING.md) — common failures and fixes
 - [How it compares](docs/COMPARISON.md) — vs. closed-source SaaS tools
 
@@ -109,6 +125,9 @@ Social Stats leads with the three capabilities its test suite covers best
   orchestrator, each unit-tested against a mocked platform API
 - Driven from the **composer** and **content calendar**: write once, format per platform,
   schedule, and route agency posts through client **approval** first
+- A **content calendar** with Day, Week, Month and List views, drag-and-drop rescheduling
+  with undo, a channel sidebar, **client share links** for approval without a login, team
+  comments, and optional AI helpers that only ever create drafts ([docs](docs/CALENDAR.md))
 - Covered by `test_publishers_facebook` (13), `test_publishers_instagram` (13),
   `test_publishers_remaining` (25), `test_orchestrator` (8)
 

@@ -46,7 +46,7 @@ class CalendarPostSerializer(serializers.ModelSerializer):
             'impressions', 'reach', 'likes', 'comments', 'shares',
             'saves', 'video_views', 'engagement_rate',
             'created_by', 'created_at', 'updated_at',
-            'external_id', 'notes',
+            'external_id', 'notes', 'tags',
             # computed
             'platform_label', 'platform_color', 'platform_icon',
             'days_until', 'is_overdue', 'performance_score',
@@ -56,6 +56,10 @@ class CalendarPostSerializer(serializers.ModelSerializer):
             'platform_label', 'platform_color', 'platform_icon',
             'days_until', 'is_overdue', 'performance_score',
         ]
+
+    def validate_tags(self, value):
+        from .calendar_feed import clean_tags
+        return clean_tags(value)
 
     def get_platform_label(self, obj):
         return PLATFORM_META.get(obj.platform, {}).get('label', obj.platform)

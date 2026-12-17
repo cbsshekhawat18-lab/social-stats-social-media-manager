@@ -44,6 +44,7 @@ const ManagementPage       = lazy(() => import('./pages/ManagementPage'));
 const UserSettingsPage     = lazy(() => import('./pages/UserSettingsPage'));
 const ClientOnboardingPage = lazy(() => import('./pages/ClientOnboardingPage'));
 const PublicReportPage     = lazy(() => import('./pages/PublicReportPage'));
+const PublicCalendarSharePage = lazy(() => import('./pages/PublicCalendarSharePage'));
 const PrivacyPolicyPage    = lazy(() => import('./pages/PrivacyPolicyPage'));
 const TermsOfServicePage   = lazy(() => import('./pages/TermsOfServicePage'));
 const DataDeletionPage     = lazy(() => import('./pages/DataDeletionPage'));
@@ -343,6 +344,7 @@ export default function App() {
             <Route path="/auth/callback"  element={<AuthCallbackPage />} />
             <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
             <Route path="/report/:token"    element={<PublicReportPage />} />
+            <Route path="/share/calendar/:token" element={<PublicCalendarSharePage />} />
             <Route path="/privacy"          element={<PrivacyPolicyPage />} />
             <Route path="/terms"            element={<TermsOfServicePage />} />
             <Route path="/data-deletion"    element={<DataDeletionPage />} />

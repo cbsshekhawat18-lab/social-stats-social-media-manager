@@ -7,10 +7,10 @@
  *  Released under the MIT License — see LICENSE. Keep this notice.
  * ========================================================================== */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   Image as ImageIcon, Video, Calendar, Send, Save, AlertCircle, CheckCircle2,
-  X, Wand2, Hash, Clock, Layers, Loader2, Upload, Eye, Trash2,
+  X, Wand2, Hash, Clock, Layers, Loader2, Upload, Eye, Trash2, Sparkles,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -20,6 +20,11 @@ import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import AIWriteButton from '../../components/ai/AIWriteButton';
+import Drawer from '../../components/ui/Drawer';
+import AIPanel from '../../components/calendar/AIPanel';
+import { useCalendarAI } from '../../hooks/useCalendarFeed';
+import { useCurrentClientId } from '../../stores/appStore';
+import { plannerAPI } from '../../services/api';
 import { composerAPI, captionAPI, hashtagAPI } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
 import { useComposerPost } from '../../hooks/useComposer';
@@ -49,6 +54,12 @@ export default function ComposerPage() {
 
   const isEditing = !!id;
   const { data: existing, loading: loadingExisting, refetch } = useComposerPost(id);
+  const switcherClientId = useCurrentClientId();
+  const inAdminArea = useLocation().pathname.startsWith('/admin');
+  const workspaceId = existing?.client || (inAdminArea ? switcherClientId : user?.client_id) || null;
+  const calendarAI = useCalendarAI(workspaceId);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiUsed, setAiUsed] = useState(false);
 
   /* ── Editor state ──────────────────────────────────────────────────── */
   const [title, setTitle] = useState('');
@@ -134,6 +145,8 @@ export default function ComposerPage() {
       // Reference assets via "asset:<id>" so the orchestrator resolves to S3
       // presigned URLs at publish time.
       media_urls: mediaAssets.map((a) => `asset:${a.id}`),
+      ...(workspaceId && !isEditing ? { client: workspaceId } : {}),
+      ...(aiUsed ? { ai_generated: true } : {}),
     };
   }
 
@@ -186,6 +199,23 @@ export default function ComposerPage() {
       toast.success(`Scheduled for ${new Date(scheduledAt).toLocaleString()}`);
     } catch (e) {
       toast.error(e.response?.data?.detail || 'Schedule failed');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onNextFreeSlot() {
+    if (!validate()) return;
+    setSaving(true);
+    try {
+      const slot = await plannerAPI.nextSlot({ client_id: workspaceId || undefined, platform: targetPlatforms[0] });
+      const post = await ensurePost();
+      await composerAPI.posts.schedule(post.id, slot.data.scheduled_at);
+      setScheduleMode('schedule');
+      setScheduledAt(toLocalInput(slot.data.scheduled_at));
+      toast.success(`Added to the next free slot: ${new Date(slot.data.scheduled_at).toLocaleString()}`);
+    } catch (e) {
+      toast.error(e.response?.data?.error || e.response?.data?.detail || 'No free slot found');
     } finally {
       setSaving(false);
     }
@@ -290,6 +320,14 @@ export default function ComposerPage() {
             </Button>
             <Button variant="secondary" icon={Eye} onClick={onPreflight}>
               Preflight
+            </Button>
+            {calendarAI.enabled && (
+              <Button variant="secondary" icon={Sparkles} onClick={() => setAiOpen(true)}>
+                AI
+              </Button>
+            )}
+            <Button variant="secondary" icon={Calendar} onClick={onNextFreeSlot} loading={saving}>
+              Add to next free slot
             </Button>
             {scheduleMode === 'schedule' ? (
               <Button variant="primary" icon={Calendar} onClick={onSchedule} loading={saving}>
@@ -561,6 +599,14 @@ export default function ComposerPage() {
           .composer-grid > div:last-child { position: static !important; }
         }
       `}</style>
+      <Drawer open={aiOpen} onClose={() => setAiOpen(false)} title="AI assistant" width={Math.min(420, window.innerWidth)}>
+        <AIPanel clientId={workspaceId} text={content} platforms={targetPlatforms} quota={calendarAI.state?.quota}
+          onInsert={(value, opts = {}) => {
+            if (opts.altText) return;
+            setAiUsed(true);
+            setContent((cur) => (opts.replace || !cur.trim() ? value : `${cur.trim()}\n\n${value}`));
+          }} />
+      </Drawer>
     </PageContainer>
   );
 }

@@ -23,6 +23,14 @@ from .calendar_views import (
     CalendarPostViewSet, CalendarNoteViewSet,
     PostingScheduleViewSet, SuggestTimesView,
 )
+from .calendar_planner_views import (
+    CalendarBacklogView, CalendarChannelsView, CalendarFeedView, CalendarShareLinkListView, CalendarShareLinkRevokeView,
+    PostCommentDetailView, PostCommentListView, public_calendar_share, public_calendar_share_feedback,
+)
+from .calendar_ai_views import (
+    CalendarAddDraftsView, CalendarAIAssistView, CalendarAIAutocompleteView, CalendarAISettingsView,
+    CalendarBestTimesView, CalendarFindGapsView, CalendarNextSlotView, CalendarPlanWeekView,
+)
 from .oauth_views import (
     facebook_oauth_start, facebook_oauth_callback, facebook_consumer_callback,
     google_oauth_start, google_oauth_callback,
@@ -449,6 +457,23 @@ urlpatterns = [
 
     # Calendar
     path('calendar/suggest-times/', SuggestTimesView.as_view(), name='calendar_suggest_times'),
+    path('calendar/feed/',          CalendarFeedView.as_view(),    name='calendar_feed'),
+    path('calendar/backlog/',       CalendarBacklogView.as_view(), name='calendar_backlog'),
+    path('calendar/channels/',      CalendarChannelsView.as_view(), name='calendar_channels'),
+    path('calendar/share-links/',                  CalendarShareLinkListView.as_view(),   name='calendar_share_links'),
+    path('calendar/share-links/<int:pk>/revoke/',  CalendarShareLinkRevokeView.as_view(), name='calendar_share_link_revoke'),
+    path('calendar/comments/',                     PostCommentListView.as_view(),         name='calendar_comments'),
+    path('calendar/best-times/',                   CalendarBestTimesView.as_view(),       name='calendar_best_times'),
+    path('calendar/next-slot/',                    CalendarNextSlotView.as_view(),        name='calendar_next_slot'),
+    path('calendar/find-gaps/',                    CalendarFindGapsView.as_view(),        name='calendar_find_gaps'),
+    path('calendar/ai/settings/',                  CalendarAISettingsView.as_view(),      name='calendar_ai_settings'),
+    path('calendar/ai/assist/',                    CalendarAIAssistView.as_view(),        name='calendar_ai_assist'),
+    path('calendar/ai/autocomplete/',              CalendarAIAutocompleteView.as_view(),  name='calendar_ai_autocomplete'),
+    path('calendar/ai/plan-week/',                 CalendarPlanWeekView.as_view(),        name='calendar_ai_plan_week'),
+    path('calendar/ai/add-drafts/',                CalendarAddDraftsView.as_view(),       name='calendar_ai_add_drafts'),
+    path('calendar/comments/<int:pk>/',            PostCommentDetailView.as_view(),       name='calendar_comment_detail'),
+    path('public/calendar-share/<str:token>/',          public_calendar_share,          name='public_calendar_share'),
+    path('public/calendar-share/<str:token>/feedback/', public_calendar_share_feedback, name='public_calendar_share_feedback'),
 
     # Access Management (superadmin only)
     path('management/staff/',                              StaffListView.as_view(),               name='mgmt_staff_list'),

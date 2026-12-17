@@ -6,7 +6,7 @@
  *  Copyright (c) 2026 Chandrabhan Shekhawat / Gigai Kripa Services.
  *  Released under the MIT License — see LICENSE. Keep this notice.
  * ========================================================================== */
-import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 
 /**
  * Alert — inline status message (form errors, test results, warnings).
@@ -15,6 +15,7 @@ import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
  *   variant: 'info' | 'success' | 'warning' | 'danger'   (default 'info')
  *   title:   optional bold first line
  *   children: the message (newlines are kept)
+ *   onClose: optional — shows a "Dismiss" ✕ button
  *
  * 'danger' and 'warning' are announced to screen readers (role="alert");
  * 'info' and 'success' politely (role="status").
@@ -26,7 +27,7 @@ const VARIANTS = {
   danger:  { icon: AlertCircle,   bg: 'var(--danger-bg)',  color: 'var(--danger)' },
 };
 
-export default function Alert({ variant = 'info', title, children, style, ...rest }) {
+export default function Alert({ variant = 'info', title, children, style, onClose, ...rest }) {
   const v = VARIANTS[variant] || VARIANTS.info;
   const Icon = v.icon;
   const urgent = variant === 'danger' || variant === 'warning';
@@ -46,10 +47,15 @@ export default function Alert({ variant = 'info', title, children, style, ...res
       {...rest}
     >
       <Icon size={16} aria-hidden style={{ flexShrink: 0, marginTop: 1 }} />
-      <div style={{ minWidth: 0, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
+      <div style={{ minWidth: 0, flex: 1, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
         {title && <div style={{ fontWeight: 600, marginBottom: children ? 2 : 0 }}>{title}</div>}
         {children}
       </div>
+      {onClose && (
+        <button type="button" className="alert-dismiss" onClick={onClose} aria-label="Dismiss">
+          <X size={14} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

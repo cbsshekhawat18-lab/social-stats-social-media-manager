@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 
 import { ctwaAPI, botAPI, metaAdsAPI } from '../../services/api';
+import { WhatsAppOnlyBadge } from '../../components/ui/ChannelBadge';
 import toast from '../../components/ui/toast';
 
 export default function CTWACampaignsPage() {
@@ -69,6 +70,7 @@ export default function CTWACampaignsPage() {
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
             CTWA campaigns
           </h1>
+          <div style={{ marginTop: 6 }}><WhatsAppOnlyBadge reason="Click-to-WhatsApp ads open a WhatsApp chat, so these campaigns only start WhatsApp conversations." /></div>
           <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>
             Track each Meta ad → flow → leads. Spend is pulled daily from Meta Insights.
           </p>

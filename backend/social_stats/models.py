@@ -1572,6 +1572,18 @@ CONTACT_CHANNEL_CHOICES = [
 ]
 
 
+def contact_display_name(name: str, username: str, channel: str, phone: str) -> str:
+    """See WhatsAppContact.safe_display (shared with serializers that only
+    have the values, not the row)."""
+    if (name or '').strip():
+        return name.strip()
+    if username:
+        return f'@{username}'
+    if channel == 'telegram' or str(phone or '').startswith('tg:'):
+        return 'Telegram user'
+    return phone or 'Unknown contact'
+
+
 class WhatsAppContact(models.Model):
     """A person the bot talks to. Despite the name it holds every messaging
     channel: a Telegram contact has channel='telegram' and phone 'tg:<chat_id>'
@@ -1631,6 +1643,12 @@ class WhatsAppContact(models.Model):
         if self.is_telegram:
             return f'@{self.username}' if self.username else f'Telegram {self.chat_id}'
         return self.phone
+
+    @property
+    def safe_display(self) -> str:
+        """A name for screens: the name, then @username, then the phone
+        (WhatsApp) or "Telegram user" — never the internal 'tg:<id>'."""
+        return contact_display_name(self.name, self.username, self.channel, self.phone)
 
     @property
     def within_24h_window(self):
@@ -2580,6 +2598,8 @@ from .bot_models import (  # noqa: E402,F401
     LeadActivity,
     BotFlowTemplate,
     BotKnowledgeDoc,
+    BotKnowledgePassage,
+    AIAgentConfig,
     CTWACampaign,
 )
 

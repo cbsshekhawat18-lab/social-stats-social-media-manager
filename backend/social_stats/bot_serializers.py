@@ -23,6 +23,7 @@ from .models import (
 class BotFlowListSerializer(serializers.ModelSerializer):
     """Compact list view — no nodes/edges payload."""
     completion_rate = serializers.SerializerMethodField()
+    channels = serializers.SerializerMethodField()
 
     class Meta:
         model = BotFlow
@@ -30,8 +31,15 @@ class BotFlowListSerializer(serializers.ModelSerializer):
             'id', 'name', 'description', 'trigger_type', 'is_active', 'is_template',
             'version', 'last_published_at',
             'total_triggered', 'total_completed', 'total_leads_captured', 'completion_rate',
+            'channels',
             'created_at', 'updated_at',
         ]
+
+    def get_channels(self, obj):
+        """Channels this flow runs on ("Runs on"): trigger_config.channels,
+        WhatsApp only for Click-to-WhatsApp ad flows."""
+        from .bot_engine.triggers import flow_channels
+        return flow_channels(obj)
 
     def get_completion_rate(self, obj):
         return round(obj.total_completed / obj.total_triggered * 100, 1) if obj.total_triggered else 0
@@ -126,7 +134,24 @@ class BotConversationStepSerializer(serializers.ModelSerializer):
         fields = ['id', 'node_id', 'node_type', 'direction', 'payload', 'duration_ms', 'created_at']
 
 
-class BotConversationListSerializer(serializers.ModelSerializer):
+class ContactChannelFields(serializers.Serializer):
+    """contact_channel / contact_username / contact_display for anything with
+    a `contact` FK. contact_display never shows the internal 'tg:<id>'."""
+    contact_channel = serializers.SerializerMethodField()
+    contact_username = serializers.SerializerMethodField()
+    contact_display = serializers.SerializerMethodField()
+
+    def get_contact_channel(self, obj):
+        return (getattr(obj.contact, 'channel', '') or 'whatsapp') if obj.contact_id else ''
+
+    def get_contact_username(self, obj):
+        return (getattr(obj.contact, 'username', '') or '') if obj.contact_id else ''
+
+    def get_contact_display(self, obj):
+        return obj.contact.safe_display if obj.contact_id else ''
+
+
+class BotConversationListSerializer(ContactChannelFields, serializers.ModelSerializer):
     contact_name = serializers.CharField(source='contact.name', read_only=True)
     contact_phone = serializers.CharField(source='contact.phone', read_only=True)
     flow_name = serializers.CharField(source='flow.name', read_only=True, default='')
@@ -135,6 +160,7 @@ class BotConversationListSerializer(serializers.ModelSerializer):
         model = BotConversation
         fields = [
             'id', 'flow', 'flow_name', 'flow_version', 'contact', 'contact_name', 'contact_phone',
+            'contact_channel', 'contact_username', 'contact_display',
             'triggered_via', 'status',
             'lead_captured', 'lead', 'ai_takeover_active',
             'started_at', 'last_activity_at', 'ended_at',
@@ -167,7 +193,7 @@ class LeadActivitySerializer(serializers.ModelSerializer):
         read_only_fields = ['actor', 'actor_email', 'created_at']
 
 
-class LeadListSerializer(serializers.ModelSerializer):
+class LeadListSerializer(ContactChannelFields, serializers.ModelSerializer):
     contact_name = serializers.CharField(source='contact.name', read_only=True)
     contact_phone = serializers.CharField(source='contact.phone', read_only=True)
     assigned_email = serializers.CharField(source='assigned_to.email', read_only=True, default='')
@@ -178,6 +204,7 @@ class LeadListSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'name', 'phone', 'email', 'interest', 'budget', 'location',
             'contact', 'contact_name', 'contact_phone',
+            'contact_channel', 'contact_username', 'contact_display', 'source_channel',
             'status', 'quality_score', 'tags',
             'assigned_to', 'assigned_email',
             'source_flow', 'source_flow_name',
@@ -195,7 +222,7 @@ class LeadDetailSerializer(LeadListSerializer):
     class Meta(LeadListSerializer.Meta):
         fields = LeadListSerializer.Meta.fields + [
             'custom_fields', 'quality_reason', 'notes',
-            'source_adset_id', 'source_channel',
+            'source_adset_id',
             'source_conversation', 'activities', 'updated_at',
             'capi_pushed_at',
         ]

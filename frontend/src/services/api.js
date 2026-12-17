@@ -142,7 +142,8 @@ export const botAPI = {
   validate:    (id)             => api.post  (`/bot-flows/${id}/validate/`, {}),
   publish:     (id)             => api.post  (`/bot-flows/${id}/publish/`, {}),
   unpublish:   (id)             => api.post  (`/bot-flows/${id}/unpublish/`, {}),
-  test:        (id, phone)      => api.post  (`/bot-flows/${id}/test/`, { phone }),
+  // WhatsApp: test(id, phone). Telegram: test(id, '', {channel: 'telegram', contact_id}).
+  test:        (id, phone, extra) => api.post (`/bot-flows/${id}/test/`, { phone, ...(extra || {}) }),
   analytics:   (id, params)     => api.get   (`/bot-flows/${id}/analytics/`, { params }),
   versions:    (id)             => api.get   (`/bot-flows/${id}/versions/`),
   rollback:    (id, version)    => api.post  (`/bot-flows/${id}/rollback/`, { version }),
@@ -175,6 +176,7 @@ export const botKnowledgeAPI = {
   update: (id, data)  => api.put   (`/bot-knowledge/${id}/`, data),
   delete: (id)        => api.delete(`/bot-knowledge/${id}/`),
   search: (query, params) => api.post('/bot-knowledge/search/', { query }, { params }),
+  status: (params)    => api.get   ('/bot-knowledge/status/', { params }),
 };
 
 export const botSettingsAPI = {
@@ -787,11 +789,22 @@ export const whatsappAPI = {
 
 // ── Telegram bot (one per workspace; the token is never sent back) ──
 export const telegramAPI = {
-  get:            ()      => api.get('/telegram/bot/'),
+  get:            (params) => api.get('/telegram/bot/', { params }),
   connect:        (token) => api.post('/telegram/bot/', { token }),
   disconnect:     ()      => api.delete('/telegram/bot/'),
   test:           ()      => api.post('/telegram/bot/test/'),
   refreshWebhook: ()      => api.post('/telegram/bot/refresh_webhook/'),
+};
+
+// ── AI agent (Messaging → Conversational AI → AI Agent) ─────────────────────
+// `ws` = {client_id} for admins and staff working on a client's workspace;
+// omit it to use the signed-in user's own workspace.
+export const aiAgentAPI = {
+  getConfig:  (ws)         => api.get('/ai-agent/config/', { params: ws }),
+  saveConfig: (data, ws)   => api.put('/ai-agent/config/', data, { params: ws }),
+  // {message, channel: 'whatsapp'|'telegram', history: [{role, content}]} — a dry run
+  test:       (data, ws)   => api.post('/ai-agent/test/', data, { params: ws }),
+  stats:      (params, ws) => api.get('/ai-agent/stats/', { params: { ...params, ...ws } }),
 };
 
 // ── — security + privacy (Settings UI) ─────────────────────────

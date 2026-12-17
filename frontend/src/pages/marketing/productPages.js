@@ -337,6 +337,18 @@ export const productPages = {
         demo: AutomationsPreview,
       },
       {
+        eyebrow: 'AI agent',
+        title: 'An AI agent for what your flows don’t cover',
+        description: 'Turn on the AI agent and it answers on WhatsApp and Telegram whenever no flow matches. Flows always run first, and it hands the chat to your team when someone asks for a person.',
+        bullets: [
+          'Answers from your knowledge base',
+          'Saves leads, updates the contact or hands off: only the tools you allow',
+          'Monthly message budget and per-conversation limits',
+          'Every tool call is logged in the conversation',
+        ],
+        demo: BotBuilderPreview,
+      },
+      {
         eyebrow: 'Templates gallery',
         title: 'Start from a battle-tested template',
         description: 'Eight industry templates ready to clone — real estate lead capture, healthcare appointment booking, restaurant reservation, and more.',

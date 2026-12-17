@@ -131,8 +131,8 @@ function CardHeader({ title, subtitle, action, style, children }) {
   );
 }
 
-function CardBody({ children, style }) {
-  return <div style={style}>{children}</div>;
+function CardBody({ children, style, className }) {
+  return <div className={className} style={style}>{children}</div>;
 }
 
 function CardFooter({ children, style }) {

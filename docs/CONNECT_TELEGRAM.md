@@ -81,12 +81,55 @@ the flow to the other channel. It is saved as `trigger_config.channels`
 | Groups and channels | Ignored. The bot only answers private chats. |
 | Users who block the bot | The contact is marked opted out on the next failed send. |
 
+### Test a flow as a Telegram user
+
+In the flow editor, open **Test mode** and pick **Simulate as → Telegram**.
+Choose one of your Telegram contacts (someone who has messaged the bot); the
+test run sends real messages to that chat, with Telegram's buttons and
+formatting. A flow limited to WhatsApp, or a click-to-WhatsApp ad flow, can only
+be simulated as WhatsApp.
+
+![Flow editor test mode simulating a Telegram customer](images/flow-test-telegram.png)
+
+Each flow card in **Bot flows** shows where it **Runs on**, and the node
+inspector notes how a node behaves on Telegram (for example, templates go out as
+text and *Wait* has no 24-hour window).
+
+### AI agent on Telegram
+
+The [AI agent](AI_AGENT.md) answers Telegram messages that no flow handles,
+just as on WhatsApp. Tick **Telegram** under **Channels** in
+**Messaging → AI Agent**. On Telegram it writes plain text (no markdown) and,
+because Telegram doesn't share phone numbers, a lead it saves has no phone
+unless the customer types one.
+
 ### Deep links
 
 Share `https://t.me/<your_bot>?start=CODE` (letters, digits, `_` and `-`, up to
 64 characters). When someone opens it, Telegram sends `/start CODE`, which the
 bot treats like a **link referral**: a flow with the **Link referral** trigger
 and the code `CODE` starts. Use different codes per campaign or landing page.
+
+### Telegram across the app
+
+- **Contacts** has a **Telegram** tab (`?channel=telegram`) with each
+  contact's name and @username. Import, lists and the 24-hour column stay on
+  the WhatsApp tab.
+
+  ![Contacts, Telegram tab](images/contacts-telegram.png)
+
+- **Conversations**, **Leads**, the **Hand-off queue** and **Analytics** have a
+  channel filter, and show a Telegram badge with the contact's name instead of
+  the internal `tg:` id.
+- The **Messaging overview** and the client dashboard show today's
+  conversations, leads and waiting hand-offs per channel, with a connect button
+  for a channel that isn't set up.
+- **Settings → Accounts** and onboarding show whether WhatsApp and Telegram are
+  connected.
+- Campaigns, templates, lists and click-to-WhatsApp ads are marked
+  **WhatsApp only**.
+
+![Bot conversations with WhatsApp and Telegram badges and a channel filter](images/bot-conversations-channels.png)
 
 ### Opt-out
 
@@ -98,7 +141,7 @@ and the code `CODE` starts. Use different codes per campaign or landing page.
 ### Inbox
 
 Every message from the user and every bot reply is copied to the unified
-**Inbox** (platform **TG**), one thread per chat. A thread is marked unread
+**Inbox** (platform **Telegram**), one thread per chat. A thread is marked unread
 and the `message.received` event fires only when no flow handled the message.
 Replies typed in the Inbox are sent through the bot.
 
@@ -139,6 +182,15 @@ workspace.
 | `POST` | `/api/telegram/bot/test/` | Checks the token and webhook: `{"ok", "bot", "webhook": {"registered", "pending_updates", "last_error"}}`. |
 | `POST` | `/api/telegram/bot/refresh_webhook/` | Registers the webhook again. 400 with `last_error` if Telegram refuses. |
 | `POST` | `/api/telegram/webhook/<key>/` | Called by Telegram only. 404 unknown bot, 403 wrong secret. Repeated `update_id`s are ignored. |
+
+Telegram also works with the bot endpoints:
+
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/api/bot-flows/<id>/test/` | `{"channel": "telegram", "contact_id": 12}` runs a test against one of your Telegram contacts. Without `channel` it is the WhatsApp test (`{"phone": "..."}`). |
+| `GET` | `/api/bot-conversations/`, `/api/leads/`, `/api/whatsapp/contacts/` | `?channel=telegram` (or `whatsapp`) filters by channel. |
+| `GET` | `/api/bot-flows/` | Each flow has `channels`: where it runs. |
+| `GET` | `/api/dashboard/today/` | `messaging.by_channel` has today's numbers per channel. |
 
 ## Troubleshooting
 

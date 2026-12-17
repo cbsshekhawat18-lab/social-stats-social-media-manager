@@ -12,6 +12,8 @@ import { useAuth } from '../hooks/useAuth';
 import { clientsAPI } from '../services/api';
 import PageHeader from '../components/layout/PageHeader';
 import ConnectedAccounts from '../components/ui/ConnectedAccounts';
+import MessagingChannelsConnect from '../components/ui/MessagingChannelsConnect';
+import SectionHeader from '../components/ui/SectionHeader';
 import CompetitorSection from '../components/ui/CompetitorSection';
 import { useOAuthStatus, useLookups } from '../hooks/useData';
 import {
@@ -890,6 +892,15 @@ export default function ClientOnboardingPage() {
                 <CheckCircle2 size={16} style={{ color: '#16a34a', marginRight: 8 }} />
                 Once connected, click "Sync Now" in your dashboard to pull your first data.
               </div>
+
+              <div style={{ marginTop: 24 }}>
+                <SectionHeader
+                  level={3}
+                  title="Messaging channels (optional)"
+                  description="Let bot flows and the AI agent answer customers on WhatsApp and Telegram. You can do this later from Settings."
+                />
+                <MessagingChannelsConnect basePath="/dashboard" />
+              </div>
             </div>
           </div>
         );
@@ -979,7 +990,7 @@ export default function ClientOnboardingPage() {
             }}>
               {index < currentStep ? <CheckCircle2 size={16} /> : <step.icon size={16} />}
             </div>
-            <div style={styles.stepText}>
+            <div className="onboarding-step-text" style={styles.stepText}>
               <div style={styles.stepMicro}>{step.eyebrow}</div>
               <div style={styles.stepTitle}>{step.title}</div>
               <div style={styles.stepDesc}>{step.description}</div>

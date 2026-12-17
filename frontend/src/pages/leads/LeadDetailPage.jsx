@@ -9,32 +9,44 @@
 /**
  * LeadDetailPage — full lead view with tabs.
  *
- * Tabs: Overview / Activity / Conversation / Custom Fields.
- * Right rail: status pills, assigned-to, "Convert" / "Score with AI" /
- * "Add note" / "Send WhatsApp" quick actions.
+ * Tabs: Overview / Activity / Conversation / Custom fields.
+ * Header: name, source channel (WhatsApp / Telegram), contact details,
+ * status select, quality score; quick actions "Score with AI" / "Convert".
  */
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import {
-  ArrowLeft, Star, Sparkles, MessageSquare, CheckCircle2, Trash2,
-  User, Bot, Clock, Phone, Mail, MapPin, Building2,
+  Star, Sparkles, CheckCircle2, User, Bot, Clock, Phone, Mail, MapPin,
 } from 'lucide-react';
 
+import PageContainer from '../../components/layout/PageContainer';
+import PageHeader from '../../components/layout/PageHeader';
+import Badge from '../../components/ui/Badge';
+import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import ChannelBadge, { normalizeChannel } from '../../components/ui/ChannelBadge';
+import EmptyState from '../../components/ui/EmptyState';
+import Input from '../../components/ui/Input';
+import Modal from '../../components/ui/Modal';
+import Select from '../../components/ui/Select';
+import Tabs from '../../components/ui/Tabs';
+import Textarea from '../../components/ui/Textarea';
+import ToolCallCard from '../messaging/ToolCallCard';
+import { leadName } from './LeadsPage';
 import { leadAPI } from '../../services/api';
 import toast from '../../components/ui/toast';
 
-const STATUSES = [
-  { key: 'new',       label: 'New',       color: 'var(--brand-primary)' },
-  { key: 'contacted', label: 'Contacted', color: 'var(--info)' },
-  { key: 'qualified', label: 'Qualified', color: 'var(--warning)' },
-  { key: 'converted', label: 'Converted', color: 'var(--success)' },
-  { key: 'lost',      label: 'Lost',      color: 'var(--text-tertiary)' },
-  { key: 'spam',      label: 'Spam',      color: 'var(--danger)' },
+const STATUS_OPTIONS = [
+  { value: 'new',       label: 'New' },
+  { value: 'contacted', label: 'Contacted' },
+  { value: 'qualified', label: 'Qualified' },
+  { value: 'converted', label: 'Converted' },
+  { value: 'lost',      label: 'Lost' },
+  { value: 'spam',      label: 'Spam' },
 ];
 
 export default function LeadDetailPage() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const [lead,    setLead]    = useState(null);
   const [loading, setLoading] = useState(true);
   const [tab,     setTab]     = useState('overview');
@@ -64,8 +76,7 @@ export default function LeadDetailPage() {
       await leadAPI.scoreWithAI(id);
       toast.success('AI scored this lead');
       load();
-    } catch (e) { toast.error(e?.response?.data?.error || 'Scoring failed'); }
-    finally { setScoring(false); }
+    } catch (e) { toast.error(e?.response?.data?.error || 'Scoring failed'); } finally { setScoring(false); }
   }
 
   async function addNote(content) {
@@ -77,106 +88,82 @@ export default function LeadDetailPage() {
     } catch { toast.error('Could not add note'); }
   }
 
-  if (loading || !lead) {
-    return <div style={{ padding: 32, color: 'var(--text-tertiary)' }}>Loading…</div>;
+  if (!lead) {
+    return (
+      <PageContainer width="lg">
+        <PageHeader title="Lead" backHref="/admin/leads" />
+        <Card><p className="table-muted">{loading ? 'Loading…' : 'This lead could not be loaded.'}</p></Card>
+      </PageContainer>
+    );
   }
 
-  const status = STATUSES.find((s) => s.key === lead.status) || STATUSES[0];
   const customFieldKeys = Object.keys(lead.custom_fields || {});
+  const channel = normalizeChannel(lead.source_channel) || 'whatsapp';
+  const tabs = [
+    { value: 'overview', label: 'Overview' },
+    { value: 'activity', label: `Activity (${lead.activities?.length || 0})` },
+    { value: 'conversation', label: 'Conversation' },
+    { value: 'custom', label: `Custom fields (${customFieldKeys.length})` },
+  ];
+  const meta = [
+    <ChannelBadge key="ch" channel={channel} size="sm" />,
+    lead.phone && <span key="p"><Phone size={12} aria-hidden="true" /> {lead.phone}</span>,
+    lead.email && <span key="e"><Mail size={12} aria-hidden="true" /> {lead.email}</span>,
+    lead.location && <span key="l"><MapPin size={12} aria-hidden="true" /> {lead.location}</span>,
+  ].filter(Boolean);
 
   return (
-    <div style={{ maxWidth: 1080, margin: '0 auto', padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Link to="/admin/leads" style={{
-        display: 'inline-flex', alignItems: 'center', gap: 4,
-        fontSize: 13, color: 'var(--text-secondary)', textDecoration: 'none', alignSelf: 'flex-start',
-      }}>
-        <ArrowLeft size={14} /> All leads
-      </Link>
+    <PageContainer width="lg">
+      <PageHeader
+        title={leadName(lead)}
+        backHref="/admin/leads"
+        meta={meta}
+        actions={(
+          <>
+            <Select aria-label="Lead status" options={STATUS_OPTIONS} value={lead.status}
+              onChange={changeStatus} fullWidth={false} size="sm" className="header-select" />
+            <Button variant="secondary" size="sm" icon={Sparkles} loading={scoring} onClick={scoreWithAI}>
+              {scoring ? 'Scoring…' : 'Score with AI'}
+            </Button>
+            <Button size="sm" icon={CheckCircle2} onClick={() => setConvertOpen(true)} disabled={lead.status === 'converted'}>
+              Convert
+            </Button>
+          </>
+        )}
+      />
 
-      {/* Hero */}
-      <header style={{
-        padding: 18,
-        background: 'var(--surface-card)',
-        border: '1px solid var(--border-subtle)',
-        borderRadius: 'var(--radius-md)',
-        display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap',
-      }}>
-        <span style={{
-          width: 48, height: 48, flexShrink: 0,
-          background: 'var(--brand-primary-glow)', color: 'var(--brand-primary-hover)',
-          borderRadius: 'var(--radius-md)',
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <User size={22} strokeWidth={2.2} />
-        </span>
-        <div style={{ flex: 1, minWidth: 200 }}>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-            {lead.name || <em style={{ color: 'var(--text-tertiary)' }}>(no name)</em>}
-          </h1>
-          <div style={{ marginTop: 6, display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 13, color: 'var(--text-secondary)' }}>
-            {lead.phone && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Phone size={12} /> {lead.phone}</span>}
-            {lead.email && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Mail size={12} /> {lead.email}</span>}
-            {lead.location && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><MapPin size={12} /> {lead.location}</span>}
-          </div>
+      <div style={{ display: 'grid', gap: 16 }}>
+        {lead.quality_score != null && (
+          <Card padding="sm">
+            <div className="table-badges">
+              <Badge variant={scoreVariant(lead.quality_score)}>
+                <Star size={11} fill="currentColor" aria-hidden="true" /> {lead.quality_score}/100
+              </Badge>
+              {lead.quality_reason && <span className="table-muted">{lead.quality_reason}</span>}
+            </div>
+          </Card>
+        )}
+
+        <Tabs tabs={tabs} value={tab} onChange={setTab} variant="underline" ariaLabel="Lead sections" />
+
+        <div role="tabpanel" aria-label={tabs.find((t) => t.value === tab)?.label}>
+          {tab === 'overview'     && <Overview lead={lead} />}
+          {tab === 'activity'     && <Activity lead={lead} onAddNote={addNote} />}
+          {tab === 'conversation' && <ConversationTab lead={lead} channel={channel} />}
+          {tab === 'custom'       && <CustomTab lead={lead} />}
         </div>
-
-        {/* Status + score + actions */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
-          <select value={lead.status}
-                  onChange={(e) => changeStatus(e.target.value)}
-                  style={{
-                    padding: '6px 10px',
-                    background: 'transparent', color: status.color,
-                    border: `1px solid ${status.color}`, borderRadius: 'var(--radius-pill)',
-                    fontSize: 12, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-                  }}>
-            {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-          </select>
-          <ScoreBadge score={lead.quality_score} reason={lead.quality_reason} />
-        </div>
-      </header>
-
-      {/* Quick action bar */}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" onClick={scoreWithAI} disabled={scoring} style={btnGhost}>
-          <Sparkles size={13} /> {scoring ? 'Scoring…' : 'Score with AI'}
-        </button>
-        <button type="button" onClick={() => setConvertOpen(true)} disabled={lead.status === 'converted'} style={btnPrimary}>
-          <CheckCircle2 size={13} /> Convert
-        </button>
       </div>
 
-      {/* Tabs */}
-      <nav style={{ display: 'flex', gap: 6, borderBottom: '1px solid var(--border-subtle)' }}>
-        {['overview', 'activity', 'conversation', 'custom'].map((k) => (
-          <button key={k} type="button" onClick={() => setTab(k)} style={{
-            padding: '10px 16px',
-            background: 'transparent',
-            color: tab === k ? 'var(--text-primary)' : 'var(--text-tertiary)',
-            border: 'none',
-            borderBottom: `2px solid ${tab === k ? 'var(--brand-primary)' : 'transparent'}`,
-            fontSize: 13, fontWeight: tab === k ? 600 : 500, fontFamily: 'inherit',
-            cursor: 'pointer', marginBottom: -1,
-          }}>
-            {k === 'overview' ? 'Overview' :
-             k === 'activity' ? `Activity (${lead.activities?.length || 0})` :
-             k === 'conversation' ? 'Conversation' :
-             `Custom fields (${customFieldKeys.length})`}
-          </button>
-        ))}
-      </nav>
-
-      {tab === 'overview'     && <Overview lead={lead} />}
-      {tab === 'activity'     && <Activity lead={lead} onAddNote={addNote} />}
-      {tab === 'conversation' && <ConversationTab lead={lead} />}
-      {tab === 'custom'       && <CustomTab lead={lead} />}
-
-      {convertOpen && (
-        <ConvertModal lead={lead} onClose={() => setConvertOpen(false)}
-                      onConverted={() => { setConvertOpen(false); load(); }} />
-      )}
-    </div>
+      <ConvertModal open={convertOpen} lead={lead} onClose={() => setConvertOpen(false)}
+        onConverted={() => { setConvertOpen(false); load(); }} />
+    </PageContainer>
   );
+}
+
+function scoreVariant(score) {
+  if (score >= 80) return 'success';
+  if (score >= 60) return 'warning';
+  return 'default';
 }
 
 // ─────────────────────────────────────────────────────────
@@ -189,6 +176,8 @@ function Overview({ lead }) {
     ['Location', lead.location],
     ['Tags',     (lead.tags || []).join(', ')],
     [],
+    ['Channel',         lead.source_channel && <ChannelBadge channel={lead.source_channel} size="sm" />],
+    ['Captured by',     (lead.tags || []).includes('ai_agent') ? 'AI agent' : null],
     ['Source flow',     lead.source_flow_name],
     ['Source ad',       lead.source_ad_name || lead.source_ad_id],
     ['Source campaign', lead.source_campaign_name || lead.source_campaign_id],
@@ -199,26 +188,22 @@ function Overview({ lead }) {
     ['Conversion value', lead.conversion_value && `₹${Number(lead.conversion_value).toLocaleString()}`],
   ];
   return (
-    <section style={card}>
-      {rows.map((r, i) => r.length === 0 ? (
-        <div key={i} style={{ height: 8 }} />
-      ) : (
-        <Row key={i} k={r[0]} v={r[1]} />
-      ))}
-    </section>
+    <Card>
+      <dl className="detail-rows">
+        {rows.map((r, i) => (r.length === 0
+          ? <div key={i} className="detail-rows__gap" />
+          : <Row key={i} k={r[0]} v={r[1]} />))}
+      </dl>
+    </Card>
   );
 }
 
 function Row({ k, v }) {
   if (!v) return null;
   return (
-    <div style={{
-      display: 'grid', gridTemplateColumns: '160px 1fr', gap: 16,
-      padding: '7px 0', borderBottom: '1px solid var(--border-subtle)',
-      fontSize: 13,
-    }}>
-      <span style={{ color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.04em', fontSize: 11, fontWeight: 600 }}>{k}</span>
-      <span style={{ color: 'var(--text-primary)', wordBreak: 'break-word' }}>{v}</span>
+    <div className="detail-rows__row">
+      <dt>{k}</dt>
+      <dd>{v}</dd>
     </div>
   );
 }
@@ -230,55 +215,43 @@ function Activity({ lead, onAddNote }) {
   const [draft, setDraft] = useState('');
   const acts = lead.activities || [];
   return (
-    <section>
-      <div style={{ ...card, marginBottom: 12 }}>
-        <textarea value={draft} onChange={(e) => setDraft(e.target.value)}
-                  rows={2} placeholder="Add a note (visible to your team)…"
-                  style={{
-                    width: '100%', padding: 10,
-                    background: 'var(--surface-sunken)',
-                    border: '1px solid var(--border-default)',
-                    borderRadius: 'var(--radius-sm)',
-                    fontSize: 13, color: 'var(--text-primary)',
-                    outline: 'none', fontFamily: 'inherit',
-                    boxSizing: 'border-box', resize: 'vertical',
-                  }} />
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
-          <button type="button" onClick={() => { onAddNote(draft); setDraft(''); }}
-                  disabled={!draft.trim()} style={btnPrimary}>
-            Add note
-          </button>
+    <div style={{ display: 'grid', gap: 12 }}>
+      <Card padding="sm">
+        <Textarea label="Add a note" hint="Visible to your team." value={draft} minRows={2}
+          onChange={(e) => setDraft(e.target.value)} />
+        <div className="form-actions">
+          <Button size="sm" disabled={!draft.trim()} onClick={() => { onAddNote(draft); setDraft(''); }}>Add note</Button>
         </div>
-      </div>
+      </Card>
 
       {acts.length === 0 ? (
-        <div style={{ ...card, textAlign: 'center', color: 'var(--text-tertiary)', fontSize: 13 }}>
-          No activity yet.
-        </div>
+        <EmptyState compact icon={Clock} title="No activity yet" />
       ) : (
-        <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <ul className="activity-list">
           {acts.map((a) => (
-            <li key={a.id} style={{ ...card, padding: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                <span style={pill}>{a.activity_type}</span>
-                {a.actor_email && <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{a.actor_email}</span>}
-                <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text-tertiary)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                  <Clock size={10} /> {new Date(a.created_at).toLocaleString()}
-                </span>
-              </div>
-              {a.content && <div style={{ fontSize: 13, color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>{a.content}</div>}
+            <li key={a.id}>
+              <Card padding="sm">
+                <div className="table-badges">
+                  <Badge size="sm">{a.activity_type}</Badge>
+                  {a.actor_email && <span className="table-muted">{a.actor_email}</span>}
+                  <span className="table-muted activity-list__time">
+                    <Clock size={10} aria-hidden="true" /> {new Date(a.created_at).toLocaleString()}
+                  </span>
+                </div>
+                {a.content && <div className="activity-list__body">{a.content}</div>}
+              </Card>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 }
 
 // ─────────────────────────────────────────────────────────
 // Tab: Conversation (calls /timeline/ for bot_steps)
 // ─────────────────────────────────────────────────────────
-function ConversationTab({ lead }) {
+function ConversationTab({ lead, channel }) {
   const [steps, setSteps] = useState(null);
   useEffect(() => {
     leadAPI.timeline(lead.id)
@@ -286,54 +259,38 @@ function ConversationTab({ lead }) {
       .catch(() => setSteps([]));
   }, [lead.id]);
 
-  if (steps === null) {
-    return <div style={{ ...card, color: 'var(--text-tertiary)' }}>Loading conversation…</div>;
-  }
+  if (steps === null) return <Card><p className="table-muted">Loading conversation…</p></Card>;
   if (steps.length === 0) {
-    return <div style={{ ...card, color: 'var(--text-tertiary)', textAlign: 'center', fontSize: 13 }}>
-      No bot conversation linked to this lead.
-    </div>;
+    return <EmptyState compact icon={Bot} title="No bot conversation linked to this lead" />;
   }
   // The timeline returns newest-first; render oldest-first for chat readability
   const ordered = [...steps].reverse();
   return (
-    <section style={{ ...card, padding: 14 }}>
-      {ordered.map((s) => {
-        const isUser = s.direction === 'user_to_bot';
-        const isSystem = s.direction === 'system';
-        const text = (s.payload?.text || s.payload?.body || s.payload?.caption || '').toString();
-        if (isSystem) {
+    <Card>
+      <ol className="conv-timeline">
+        {ordered.map((s) => {
+          const isUser = s.direction === 'user_to_bot';
+          const text = (s.payload?.text || s.payload?.body || s.payload?.caption || '').toString();
+          if (s.direction === 'system') {
+            return (
+              <li key={s.id} className="conv-step conv-step--system">
+                {s.node_type === 'ai_tool' && s.payload?.tool
+                  ? <ToolCallCard call={s.payload} />
+                  : <Badge size="sm">{s.node_type}</Badge>}
+              </li>
+            );
+          }
           return (
-            <div key={s.id} style={{ textAlign: 'center', margin: '6px 0', fontSize: 11 }}>
-              <span style={pill}>{s.node_type}</span>
-            </div>
+            <li key={s.id} className={`conv-step ${isUser ? 'conv-step--user' : 'conv-step--bot'}`}>
+              <span className="conv-step__avatar" aria-hidden="true">{isUser ? <User size={12} /> : <Bot size={12} />}</span>
+              <div className={`conv-bubble conv-bubble--${isUser ? 'user' : channel}`}>
+                {text || <em className="table-muted">({s.node_type})</em>}
+              </div>
+            </li>
           );
-        }
-        return (
-          <div key={s.id} style={{ display: 'flex', flexDirection: isUser ? 'row-reverse' : 'row', gap: 6, marginBottom: 8 }}>
-            <span style={{
-              width: 24, height: 24, flexShrink: 0,
-              background: isUser ? 'var(--surface-card)' : 'var(--brand-gradient)',
-              color: isUser ? 'var(--text-secondary)' : '#fff',
-              borderRadius: '50%',
-              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              {isUser ? <User size={12} /> : <Bot size={12} />}
-            </span>
-            <div style={{
-              maxWidth: '75%', padding: '8px 12px',
-              fontSize: 13, lineHeight: 1.45,
-              background: isUser ? 'var(--surface-sunken)' : '#dcf8c6',
-              color: isUser ? 'var(--text-primary)' : '#1f2c34',
-              borderRadius: isUser ? '8px 8px 2px 8px' : '8px 8px 8px 2px',
-              whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-            }}>
-              {text || <em>({s.node_type})</em>}
-            </div>
-          </div>
-        );
-      })}
-    </section>
+        })}
+      </ol>
+    </Card>
   );
 }
 
@@ -342,52 +299,19 @@ function ConversationTab({ lead }) {
 // ─────────────────────────────────────────────────────────
 function CustomTab({ lead }) {
   const entries = Object.entries(lead.custom_fields || {});
-  if (entries.length === 0) {
-    return <div style={{ ...card, color: 'var(--text-tertiary)', textAlign: 'center', fontSize: 13 }}>
-      No custom fields collected.
-    </div>;
-  }
+  if (entries.length === 0) return <EmptyState compact icon={Sparkles} title="No custom fields collected" />;
   return (
-    <section style={card}>
-      {entries.map(([k, v]) => (
-        <Row key={k} k={k} v={typeof v === 'object' ? JSON.stringify(v) : String(v)} />
-      ))}
-    </section>
+    <Card>
+      <dl className="detail-rows">
+        {entries.map(([k, v]) => (
+          <Row key={k} k={k} v={typeof v === 'object' ? JSON.stringify(v) : String(v)} />
+        ))}
+      </dl>
+    </Card>
   );
 }
 
-function ScoreBadge({ score, reason }) {
-  if (score == null) return null;
-  const color =
-    score >= 80 ? 'var(--success)' :
-    score >= 60 ? 'var(--warning)' :
-    score >= 40 ? 'var(--text-secondary)' :
-                  'var(--text-tertiary)';
-  return (
-    <div style={{ textAlign: 'right' }}>
-      <span title={reason || ''} style={{
-        display: 'inline-flex', alignItems: 'center', gap: 4,
-        padding: '4px 10px',
-        fontSize: 13, fontWeight: 700,
-        color, border: `1px solid ${color}`, background: 'transparent',
-        borderRadius: 'var(--radius-pill)',
-        fontVariantNumeric: 'tabular-nums',
-      }}>
-        <Star size={11} fill="currentColor" /> {score}/100
-      </span>
-      {reason && (
-        <div style={{
-          marginTop: 4, maxWidth: 240, fontSize: 11,
-          color: 'var(--text-tertiary)', lineHeight: 1.4, textAlign: 'right',
-        }}>
-          {reason}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ConvertModal({ lead, onClose, onConverted }) {
+function ConvertModal({ open, lead, onClose, onConverted }) {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   async function go() {
@@ -396,60 +320,24 @@ function ConvertModal({ lead, onClose, onConverted }) {
       await leadAPI.convert(lead.id, Number(value || 0));
       toast.success(`Converted (₹${Number(value || 0).toLocaleString()})`);
       onConverted();
-    } catch (e) { toast.error(e?.response?.data?.error || 'Could not convert'); }
-    finally { setBusy(false); }
+    } catch (e) { toast.error(e?.response?.data?.error || 'Could not convert'); } finally { setBusy(false); }
   }
   return (
-    <div style={backdrop} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div style={modal}>
-        <header style={{ padding: '14px 18px' }}>
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Convert lead</h2>
-        </header>
-        <div style={{ padding: '0 18px 14px' }}>
-          <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--text-secondary)' }}>
-            Mark <strong>{lead.name || lead.phone}</strong> as converted. Optional: enter the deal value.
-          </p>
-          <label style={lbl}>Conversion value (₹)</label>
-          <input type="number" value={value} onChange={(e) => setValue(e.target.value)}
-                 placeholder="50000" autoFocus
-                 style={{ ...inputStyle, width: '100%' }} />
-        </div>
-        <footer style={{ padding: '12px 18px', borderTop: '1px solid var(--border-subtle)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button type="button" onClick={onClose} style={btnGhost}>Cancel</button>
-          <button type="button" onClick={go} disabled={busy} style={btnPrimary}>
-            <CheckCircle2 size={13} /> {busy ? 'Saving…' : 'Convert'}
-          </button>
-        </footer>
-      </div>
-    </div>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Convert lead"
+      description={`Mark ${leadName(lead)} as converted. Optional: enter the deal value.`}
+      size="sm"
+      footer={(
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button icon={CheckCircle2} loading={busy} onClick={go}>Convert</Button>
+        </>
+      )}
+    >
+      <Input type="number" label="Conversion value (₹)" value={value} placeholder="50000" autoFocus
+        onChange={(e) => setValue(e.target.value)} />
+    </Modal>
   );
 }
-
-const card = {
-  padding: 16,
-  background: 'var(--surface-card)',
-  border: '1px solid var(--border-subtle)',
-  borderRadius: 'var(--radius-md)',
-};
-const pill = {
-  padding: '2px 8px',
-  fontSize: 10, fontWeight: 600,
-  letterSpacing: '0.04em', textTransform: 'uppercase',
-  color: 'var(--text-tertiary)',
-  background: 'var(--surface-sunken)',
-  border: '1px solid var(--border-subtle)',
-  borderRadius: 'var(--radius-pill)',
-};
-const inputStyle = {
-  padding: '8px 10px',
-  background: 'var(--surface-sunken)',
-  border: '1px solid var(--border-default)',
-  borderRadius: 'var(--radius-sm)',
-  fontSize: 13, color: 'var(--text-primary)',
-  outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box',
-};
-const btnPrimary = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', background: 'var(--brand-primary)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontSize: 12, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' };
-const btnGhost = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 12px', background: 'var(--surface-card)', color: 'var(--text-secondary)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)', fontSize: 12, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' };
-const lbl = { display: 'block', fontSize: 11, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--text-tertiary)', marginBottom: 4 };
-const backdrop = { position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(10,14,20,0.50)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 };
-const modal   = { width: '100%', maxWidth: 460, background: 'var(--surface-elevated)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-xl)' };

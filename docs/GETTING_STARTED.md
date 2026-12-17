@@ -146,5 +146,6 @@ days of sample analytics.
 - [Connect social accounts](CONNECT_ACCOUNTS.md) — Meta, Google, LinkedIn
 - [Connect WhatsApp](CONNECT_WHATSAPP.md) — connect your own provider (Meta Cloud API, Pinbot, others)
 - [Connect Telegram](CONNECT_TELEGRAM.md) — run your bot flows on a Telegram bot
+- [AI agent](AI_AGENT.md) — answer WhatsApp and Telegram messages that no flow handles
 - [User Guide](USER_GUIDE.md) — how to use each module
 - [FAQ & Troubleshooting](FAQ_TROUBLESHOOTING.md) — if something doesn't work

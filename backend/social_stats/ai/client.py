@@ -376,6 +376,117 @@ class AIClient:
             if status == 'success':
                 rate_limiter.increment(client_id, feature=self.feature)
 
+    # ── Tool use ─────────────────────────────────────────────────────
+
+    def complete_with_tools(self, messages: list, *, tools: list, system: str = '',
+                            model: Optional[str] = None, fast: bool = False, deep: bool = False,
+                            max_tokens: int = 600, temperature: float = 0.4,
+                            tool_choice: Optional[dict] = None, safety: bool = True,
+                            redact_pii: bool = False) -> dict:
+        """
+        One Messages API request with tool definitions (the caller runs the
+        tool loop). Rate limits, the daily budget, AIUsageLog cost tracking
+        and the input/output safety pass work exactly as in `complete`.
+
+        Args:
+            messages:    the conversation. Turns may carry plain strings or
+                         content-block lists: assistant turns with `tool_use`
+                         blocks, user turns with `tool_result` blocks — pass
+                         back the `content` this method returned, unchanged.
+            tools:       Anthropic tool definitions ({name, description, input_schema}).
+            tool_choice: e.g. {'type': 'none'} to forbid further tool calls.
+
+        Returns a plain dict:
+            {'content': [{'type': 'text', 'text': ...} |
+                         {'type': 'tool_use', 'id': ..., 'name': ..., 'input': {...}}],
+             'stop_reason': 'end_turn' | 'tool_use' | 'max_tokens' | ...,
+             'model': ..., 'usage': {'input_tokens': int, 'output_tokens': int}}
+
+        Never cached: a conversation is never a cache hit.
+        """
+        if safety:
+            messages = _sanitize_user_turns(messages)
+
+        chosen_model = self._model(model, deep=deep, fast=fast)
+        self._check_processing_allowed()
+        client_id = getattr(self.client, 'id', None)
+        rate_limiter.check(client_id, feature=self.feature)
+        try:
+            from ..security.ai_budget import check_daily_budget, BudgetExceeded
+            check_daily_budget(client_id)
+        except BudgetExceeded as e:
+            raise RateLimited(str(e), scope='budget_daily',
+                              limit=int(e.limit), used=int(e.used)) from e
+
+        last_user = _last_user_text(messages)
+        sdk = self._sdk_client()
+        kwargs = self._request_kwargs(chosen_model, max_tokens, temperature, last_user, system,
+                                      messages=messages)
+        if tools:
+            kwargs['tools'] = tools
+        if tool_choice:
+            kwargs['tool_choice'] = tool_choice
+
+        t0 = time.monotonic()
+        status, err_msg = 'success', ''
+        blocks: list = []
+        stop_reason = ''
+        in_tok = out_tok = 0
+        request_id = ''
+        try:
+            response = self._call_with_retry(sdk, **kwargs)
+            request_id = getattr(response, 'id', '') or ''
+            stop_reason = getattr(response, 'stop_reason', '') or ''
+            usage = getattr(response, 'usage', None)
+            in_tok = int(getattr(usage, 'input_tokens', 0) or 0)
+            out_tok = int(getattr(usage, 'output_tokens', 0) or 0)
+            for block in getattr(response, 'content', None) or []:
+                kind = getattr(block, 'type', None)
+                if kind == 'text':
+                    blocks.append({'type': 'text', 'text': getattr(block, 'text', '') or ''})
+                elif kind == 'tool_use':
+                    blocks.append({'type': 'tool_use', 'id': block.id, 'name': block.name,
+                                   'input': dict(getattr(block, 'input', None) or {})})
+                # other block types (thinking, …) are not used here
+        except RateLimited:
+            raise
+        except Exception as e:
+            status = 'error'
+            err_msg = str(e)[:1000]
+            logger.exception('AIClient.complete_with_tools failed (feature=%s)', self.feature)
+            raise
+        finally:
+            duration_ms = int((time.monotonic() - t0) * 1000)
+            summary = ' '.join(b['text'] for b in blocks if b['type'] == 'text') or \
+                ', '.join(f"tool:{b['name']}" for b in blocks if b['type'] == 'tool_use')
+            cost_tracker.record_cost(
+                client=self.client, user=self.user, feature=self.feature,
+                model=chosen_model, input_tokens=in_tok, output_tokens=out_tok,
+                duration_ms=duration_ms, request_id=request_id,
+                prompt_hash=self._hash_prompt(last_user, system, chosen_model),
+                cached=False,
+                request_payload={**self._make_request_payload(
+                    last_user, system, chosen_model, temperature, max_tokens),
+                    'tools': [t.get('name') for t in tools or []]},
+                response_summary=summary[:200],
+                status=status, error_message=err_msg,
+            )
+            if status == 'success':
+                rate_limiter.increment(client_id, feature=self.feature)
+
+        if safety:
+            from . import safety as ai_safety
+            for b in blocks:
+                if b['type'] == 'text' and b['text']:
+                    scan = ai_safety.scan_output(b['text'], redact_pii=redact_pii)
+                    if scan.flags:
+                        logger.warning('AIClient.complete_with_tools: output safety flags %s (feature=%s)',
+                                       scan.flags, self.feature)
+                    b['text'] = scan.clean_text
+
+        return {'content': blocks, 'stop_reason': stop_reason, 'model': chosen_model,
+                'usage': {'input_tokens': in_tok, 'output_tokens': out_tok}}
+
     # ── Vision ───────────────────────────────────────────────────────
 
     def complete_vision(self, prompt: str, image_b64: str, *,
@@ -491,6 +602,41 @@ class AIClient:
                             max_tokens=max_tokens, temperature=temperature,
                             fast=fast, deep=deep, use_cache=False)
         return _parse_json_loose(raw)
+
+
+def _sanitize_user_turns(messages: list) -> list:
+    """Run the input sanitiser over what the customer wrote: string user
+    turns and `text` blocks inside user turns. Tool results and assistant
+    turns pass through unchanged (they are not customer-authored)."""
+    from . import safety as ai_safety
+    out = []
+    for m in messages or []:
+        content = m.get('content')
+        if m.get('role') == 'user':
+            if isinstance(content, str):
+                content = ai_safety.sanitize_input(content)[0]
+            elif isinstance(content, list):
+                content = [
+                    {**b, 'text': ai_safety.sanitize_input(b.get('text') or '')[0]}
+                    if isinstance(b, dict) and b.get('type') == 'text' else b
+                    for b in content
+                ]
+        out.append({'role': m.get('role'), 'content': content})
+    return out
+
+
+def _last_user_text(messages: list) -> str:
+    """The newest customer-written text (for logging / the prompt hash)."""
+    for m in reversed(messages or []):
+        if m.get('role') != 'user':
+            continue
+        content = m.get('content')
+        if isinstance(content, str):
+            return content
+        for b in content or []:
+            if isinstance(b, dict) and b.get('type') == 'text':
+                return b.get('text') or ''
+    return ''
 
 
 def _parse_json_loose(raw: str) -> dict:

@@ -10,6 +10,7 @@ import { useState, useMemo } from 'react';
 import { Plus, RefreshCw, Trash2, FileType, Loader2, AlertCircle, Send } from 'lucide-react';
 
 import PageHeader from '../components/layout/PageHeader';
+import { WhatsAppOnlyBadge } from '../components/ui/ChannelBadge';
 import PageContainer from '../components/layout/PageContainer';
 import { useWhatsAppTemplates } from '../hooks/useWhatsApp';
 import { whatsappAPI } from '../services/api';
@@ -38,6 +39,7 @@ export default function WhatsAppTemplatesPage() {
       <PageHeader
         title="Templates"
         subtitle={`${data?.length || 0} templates`}
+        meta={[<WhatsAppOnlyBadge key="wa" reason="Message templates are a WhatsApp (Meta) feature. In a flow that runs on Telegram, a template node sends its text as a normal message." />]}
         action={
           <div style={{ display: 'flex', gap: 8 }}>
             <button onClick={() => refetch()} style={btnSecondary}><RefreshCw size={14} /> Refresh</button>

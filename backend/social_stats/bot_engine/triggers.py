@@ -46,6 +46,17 @@ def runs_on(flow: BotFlow, channel: str) -> bool:
     return not channels or channel in channels
 
 
+ALL_CHANNELS = ('whatsapp', 'telegram')
+
+
+def flow_channels(flow: BotFlow) -> list[str]:
+    """The channels `flow` can run on, for display ("Runs on").
+    Click-to-WhatsApp ad flows can only be started by a WhatsApp ad click."""
+    if flow.trigger_type == 'ctwa_ad':
+        return ['whatsapp']
+    return [c for c in ALL_CHANNELS if runs_on(flow, c)]
+
+
 def _flows(client_id: int, trigger_type: str, payload: dict):
     channel = channel_of(payload)
     qs = BotFlow.objects.filter(client_id=client_id, is_active=True, trigger_type=trigger_type)

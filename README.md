@@ -25,6 +25,21 @@ and the keys.
 
 ![Social Stats: demo sign-in, the analytics page with 90 days of sample data, the dashboard](docs/demo.gif)
 
+<details>
+<summary><strong>Screenshots: AI agent and Telegram everywhere</strong> (sample data)</summary>
+
+| AI agent setup | An AI agent conversation with its tool calls |
+|---|---|
+| ![AI Agent page: status, personality, channels and tools](docs/images/ai-agent.png) | ![A Telegram conversation answered by the AI agent: knowledge search and a saved lead](docs/images/ai-agent-conversation.png) |
+| **Messaging overview: today per channel** | **Bot conversations: WhatsApp and Telegram side by side** |
+| ![Messaging overview with today's WhatsApp and Telegram numbers](docs/images/messaging-overview.png) | ![Bot conversations list with channel badges and a channel filter](docs/images/bot-conversations-channels.png) |
+| **Bot flows show where they run** | **Test a flow as a Telegram customer** |
+| ![Bot flow cards with "Runs on" badges](docs/images/bot-flows-runs-on.png) | ![Flow editor test mode simulating a Telegram customer](docs/images/flow-test-telegram.png) |
+| **Telegram contacts** | **AI agent performance by channel** |
+| ![Contacts page, Telegram tab with @usernames](docs/images/contacts-telegram.png) | ![AI agent performance: conversations, hand-offs, leads and cost per channel](docs/images/ai-agent-performance.png) |
+
+</details>
+
 Run it locally with Docker, seeded with three accounts and 90 days of sample analytics:
 
 ```bash
@@ -76,6 +91,7 @@ Full guides live on the **[docs site](https://cbsshekhawat18-lab.github.io/socia
 - [Connect Social Accounts](docs/CONNECT_ACCOUNTS.md) — Meta, Google, LinkedIn (exact scopes & redirect URIs)
 - [Connect WhatsApp](docs/CONNECT_WHATSAPP.md) — connect your own provider (Meta Cloud API, Pinbot, others) + webhook setup
 - [Connect Telegram](docs/CONNECT_TELEGRAM.md) — run the same bot flows on a Telegram bot
+- [AI agent](docs/AI_AGENT.md) — let Claude answer WhatsApp and Telegram messages no flow handles
 - [Going Live](docs/GOING_LIVE.md) — platform app-review & production checklist
 - [User Guide](docs/USER_GUIDE.md) — the three account types and every module
 - [FAQ & Troubleshooting](docs/FAQ_TROUBLESHOOTING.md) — common failures and fixes
@@ -126,7 +142,14 @@ Social Stats leads with the three capabilities its test suite covers best
   lists, templates, campaigns; a visual bot-flow editor with conditional branches
   and AI nodes; human hand-off queue, bot analytics, template gallery
 - **Telegram bots** — connect a bot from @BotFather and the same flows run on
-  Telegram (inline buttons, `t.me` deep links, `/stop` opt-out, inbox replies)
+  Telegram (inline buttons, `t.me` deep links, `/stop` opt-out, inbox replies).
+  Conversations, leads, hand-off queue, analytics, contacts and test mode all
+  filter or split by channel
+- **AI agent** — Claude answers WhatsApp and Telegram messages that no flow
+  handles: it uses your knowledge base, saves leads, tags contacts and hands
+  the chat to a person when needed, with per-channel switches, working hours,
+  limits, a monthly budget and a dry-run test chat. Optional semantic search
+  with Voyage AI ([guide](docs/AI_AGENT.md))
 - **Leads/CRM** — captured leads with conversation history
 - **Agency marketplace** — two-sided directory with profiles, reviews, invites,
   manage-requests and disputes

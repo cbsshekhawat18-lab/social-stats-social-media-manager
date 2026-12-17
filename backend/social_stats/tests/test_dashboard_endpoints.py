@@ -471,3 +471,41 @@ class DashboardTodayTests(TestCase):
             self.assertIn('action_type', a)
             self.assertIn('requested_by', a)
             self.assertIn('preview', a)
+
+
+class DashboardTodayMessagingTests(TestCase):
+    """The `messaging.by_channel` block: WhatsApp and Telegram side by side,
+    tenant-scoped, and present (zeroed) even for an empty workspace."""
+
+    def setUp(self):
+        from social_stats.models import BotConversation, BotFlow, TelegramBot, WhatsAppContact
+        self.client_obj = _client('msg')
+        self.owner = _user(role='client', client_obj=self.client_obj)
+        TelegramBot.objects.create(client=self.client_obj, bot_username='acme_bot')
+        flow = BotFlow.objects.create(client=self.client_obj, name='F', nodes=[{'id': 's', 'type': 'start'}],
+                                      edges=[], starting_node_id='s', trigger_type='keyword')
+        wa = WhatsAppContact.objects.create(client=self.client_obj, phone='919800000001')
+        tg = WhatsAppContact.objects.create(client=self.client_obj, phone='tg:1', channel='telegram', external_id='1')
+        BotConversation.objects.create(client=self.client_obj, flow=flow, contact=wa, triggered_via='keyword')
+        BotConversation.objects.create(client=self.client_obj, flow=flow, contact=tg, triggered_via='keyword')
+        BotConversation.objects.create(client=self.client_obj, flow=None, contact=tg, triggered_via='ai_agent',
+                                       status='handed_off')
+        Lead.objects.create(client=self.client_obj, contact=tg, phone='', source_channel='telegram')
+
+        # Another workspace's data must not leak in.
+        other = _client('msg-other')
+        oc = WhatsAppContact.objects.create(client=other, phone='tg:9', channel='telegram', external_id='9')
+        BotConversation.objects.create(client=other, flow=None, contact=oc, triggered_via='ai_agent')
+
+    def test_split_by_channel(self):
+        res = _api(self.owner).get('/api/dashboard/today/?briefing=skip')
+        by = res.data['messaging']['by_channel']
+        self.assertEqual(by['whatsapp'], {'connected': False, 'conversations_today': 1,
+                                          'leads_today': 0, 'handoffs_waiting': 0})
+        self.assertEqual(by['telegram'], {'connected': True, 'conversations_today': 2,
+                                          'leads_today': 1, 'handoffs_waiting': 1})
+
+    def test_empty_payload_has_the_block(self):
+        res = _api(_user(role='superadmin')).get('/api/dashboard/today/')
+        self.assertEqual(set(res.data['messaging']['by_channel']), {'whatsapp', 'telegram'})
+        self.assertFalse(res.data['messaging']['by_channel']['telegram']['connected'])

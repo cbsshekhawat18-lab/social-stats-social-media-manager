@@ -6,31 +6,56 @@
  *  Copyright (c) 2026 Chandrabhan Shekhawat / Gigai Kripa Services.
  *  Released under the MIT License — see LICENSE. Keep this notice.
  * ========================================================================== */
+/**
+ * Contacts — everyone who has messaged you, one tab per channel
+ * (`?channel=whatsapp` | `?channel=telegram`).
+ *
+ * The WhatsApp tab also carries the campaign tooling: CSV import/export,
+ * lists, bulk "add to list" and the 24-hour window. Telegram contacts can't
+ * be imported (a Telegram bot can only talk to people who messaged it first)
+ * and campaigns are WhatsApp-only, so that tab is a plain directory.
+ */
 import { useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
-  Plus, Upload, Search, Trash2, CheckSquare, XSquare,
-  AlertCircle, Loader2, ListPlus, Download,
+  Plus, Upload, Trash2, CheckSquare, XSquare, ListPlus, Download, Users,
 } from 'lucide-react';
 
 import PageHeader from '../components/layout/PageHeader';
 import PageContainer from '../components/layout/PageContainer';
 import SplitLayout from '../components/layout/SplitLayout';
+import Alert from '../components/ui/Alert';
+import Badge from '../components/ui/Badge';
+import Button from '../components/ui/Button';
+import Card from '../components/ui/Card';
+import ChannelBadge, { contactDisplayName } from '../components/ui/ChannelBadge';
+import EmptyState from '../components/ui/EmptyState';
+import Input from '../components/ui/Input';
+import Modal from '../components/ui/Modal';
+import Select from '../components/ui/Select';
+import Tabs from '../components/ui/Tabs';
 import { useWhatsAppContacts, useWhatsAppLists } from '../hooks/useWhatsApp';
 import { whatsappAPI } from '../services/api';
 
-const COLORS = {
-  primary: '#00CCF5', primaryD: '#00A8D8',
-  border: 'var(--border-default)', text: 'var(--text-primary)', muted: 'var(--text-secondary)',
-  success: '#10b981', danger: '#dc2626',
+const OPT_IN = {
+  pending:   { variant: 'warning', label: 'Pending' },
+  opted_in:  { variant: 'success', label: 'Opted in' },
+  opted_out: { variant: 'danger',  label: 'Opted out' },
 };
-
-const OPT_COLORS = {
-  pending:   { bg: '#fef3c7', color: '#a16207', label: 'Pending' },
-  opted_in:  { bg: '#dcfce7', color: '#15803d', label: 'Opted in' },
-  opted_out: { bg: '#fee2e2', color: '#b91c1c', label: 'Opted out' },
-};
+const OPT_IN_OPTIONS = [
+  { value: '', label: 'All statuses' },
+  ...Object.entries(OPT_IN).map(([value, o]) => ({ value, label: o.label })),
+];
+const CHANNEL_TABS = [
+  { value: 'whatsapp', label: 'WhatsApp' },
+  { value: 'telegram', label: 'Telegram' },
+];
 
 export default function WhatsAppContactsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const channel = searchParams.get('channel') === 'telegram' ? 'telegram' : 'whatsapp';
+  const isWhatsApp = channel === 'whatsapp';
+
   const [search, setSearch] = useState('');
   const [optIn, setOptIn] = useState('');
   const [selected, setSelected] = useState(new Set());
@@ -39,11 +64,18 @@ export default function WhatsAppContactsPage() {
   const [importing, setImporting] = useState(false);
   const fileInput = useRef(null);
 
-  const params = {};
+  const params = { channel };
   if (search) params.search = search;
   if (optIn) params.opt_in_status = optIn;
   const { data: contacts, refetch, loading } = useWhatsAppContacts(params);
   const { data: lists, refetch: refetchLists } = useWhatsAppLists();
+
+  function switchChannel(next) {
+    setSelected(new Set());
+    const sp = new URLSearchParams(searchParams);
+    sp.set('channel', next);
+    setSearchParams(sp, { replace: true });
+  }
 
   function toggle(id) {
     const next = new Set(selected);
@@ -51,11 +83,8 @@ export default function WhatsAppContactsPage() {
     setSelected(next);
   }
   function toggleAll() {
-    if (selected.size === contacts.length) {
-      setSelected(new Set());
-    } else {
-      setSelected(new Set(contacts.map((c) => c.id)));
-    }
+    if (selected.size === contacts.length) setSelected(new Set());
+    else setSelected(new Set(contacts.map((c) => c.id)));
   }
 
   async function importCSV(file) {
@@ -93,163 +122,169 @@ export default function WhatsAppContactsPage() {
     a.click();
     URL.revokeObjectURL(url);
   }
+  async function deleteContact(id) {
+    if (!window.confirm('Delete this contact?')) return;
+    await whatsappAPI.contacts.delete(id);
+    refetch();
+  }
+
+  const table = (
+    <div style={{ display: 'grid', gap: 12 }}>
+      <Card padding="sm">
+        <div className="filter-row">
+          <div className="filter-row__grow">
+            <Input type="search" aria-label="Search contacts"
+              placeholder={isWhatsApp ? 'Search phone, name, email…' : 'Search name, @username, email…'}
+              value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          <Select aria-label="Opt-in status" options={OPT_IN_OPTIONS} value={optIn} onChange={setOptIn}
+            fullWidth={false} className="filter-row__select" />
+          {isWhatsApp && <Button variant="secondary" icon={Download} onClick={exportCSV}>Export</Button>}
+        </div>
+      </Card>
+
+      {importResult && <ImportResult result={importResult} onDismiss={() => setImportResult(null)} />}
+      {importing && <Alert variant="info">Importing…</Alert>}
+
+      {selected.size > 0 && (
+        <Card padding="sm">
+          <div className="table-badges">
+            <span className="table-muted">{selected.size} selected</span>
+            <Button variant="secondary" size="sm" icon={CheckSquare} onClick={bulkOptIn}>Opt in</Button>
+            <Button variant="secondary" size="sm" icon={XSquare} onClick={bulkOptOut}>Opt out</Button>
+            {isWhatsApp && (
+              <BulkAddToList lists={lists} ids={Array.from(selected)}
+                onDone={() => { setSelected(new Set()); refetch(); refetchLists(); }} />
+            )}
+          </div>
+        </Card>
+      )}
+
+      {!loading && contacts.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title={isWhatsApp ? 'No WhatsApp contacts' : 'No Telegram contacts yet'}
+          description={isWhatsApp
+            ? 'Import a CSV or add one by hand. People who message your number are added automatically.'
+            : 'People appear here after they message your Telegram bot. Telegram bots can only talk to people who wrote to them first, so there is no import.'}
+        />
+      ) : (
+        <Card padding="none" className="data-grid-wrap">
+          <table className="data-grid">
+            <thead>
+              <tr>
+                <th className="data-grid__check">
+                  <input type="checkbox" aria-label="Select all"
+                    checked={contacts.length > 0 && selected.size === contacts.length} onChange={toggleAll} />
+                </th>
+                <th>Name</th>
+                <th>{isWhatsApp ? 'Phone' : 'Username'}</th>
+                <th>Email</th>
+                <th>Tags</th>
+                <th>Status</th>
+                {isWhatsApp && <th>24h window</th>}
+                <th className="data-grid__check"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading && (
+                <tr><td colSpan={8} className="table-muted">Loading…</td></tr>
+              )}
+              {!loading && contacts.map((c) => {
+                const opt = OPT_IN[c.opt_in_status] || OPT_IN.pending;
+                const name = contactDisplayName(c);
+                return (
+                  <tr key={c.id}>
+                    <td className="data-grid__check">
+                      <input type="checkbox" aria-label={`Select ${name}`}
+                        checked={selected.has(c.id)} onChange={() => toggle(c.id)} />
+                    </td>
+                    <td>
+                      <div className="contact-cell">
+                        <ChannelBadge channel={c.channel || channel} showLabel={false} size="sm" />
+                        <span className="contact-cell__name">{name}</span>
+                      </div>
+                    </td>
+                    <td>
+                      {isWhatsApp
+                        ? <code>{c.phone}</code>
+                        : (c.username ? `@${c.username}` : <span className="table-muted">—</span>)}
+                    </td>
+                    <td>{c.email || <span className="table-muted">—</span>}</td>
+                    <td>
+                      <span className="table-badges">{(c.tags || []).map((t) => <Badge key={t} size="sm">{t}</Badge>)}</span>
+                    </td>
+                    <td><Badge size="sm" variant={opt.variant}>{opt.label}</Badge></td>
+                    {isWhatsApp && (
+                      <td>
+                        <Badge size="sm" variant={c.within_24h_window ? 'success' : 'default'}>
+                          {c.within_24h_window ? 'open' : 'closed'}
+                        </Badge>
+                      </td>
+                    )}
+                    <td className="data-grid__check">
+                      <Button variant="ghost" size="sm" icon={Trash2} aria-label={`Delete ${name}`}
+                        onClick={() => deleteContact(c.id)} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </Card>
+      )}
+    </div>
+  );
 
   return (
     <PageContainer>
       <PageHeader
         title="Contacts"
-        subtitle={`${contacts?.length || 0} contacts`}
-        action={
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => fileInput.current?.click()} style={btnSecondary}>
-              <Upload size={14} /> Import CSV
-            </button>
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".csv,text/csv"
-              hidden
-              onChange={(e) => e.target.files?.[0] && importCSV(e.target.files[0])}
-            />
-            <button onClick={() => setShowCreate(true)} style={btnPrimary}>
-              <Plus size={14} /> New Contact
-            </button>
-          </div>
-        }
+        subtitle={`${contacts?.length || 0} ${isWhatsApp ? 'WhatsApp' : 'Telegram'} contacts`}
+        actions={isWhatsApp ? (
+          <>
+            <Button variant="secondary" icon={Upload} onClick={() => fileInput.current?.click()}>Import CSV</Button>
+            <input ref={fileInput} type="file" accept=".csv,text/csv" hidden aria-hidden="true" tabIndex={-1}
+              onChange={(e) => e.target.files?.[0] && importCSV(e.target.files[0])} />
+            <Button icon={Plus} onClick={() => setShowCreate(true)}>New contact</Button>
+          </>
+        ) : null}
       />
 
-      <SplitLayout asideWidth={280} aside={<ListsPanel lists={lists} refetch={refetchLists} />}>
-        {/* Main */}
-        <div>
-          {/* Toolbar */}
-          <div style={{ ...card, padding: 12, marginBottom: 12, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', flex: 1, minWidth: 200 }}>
-              <Search size={14} color={COLORS.muted}
-                      style={{ position: 'absolute', top: 11, left: 10 }} />
-              <input
-                placeholder="Search phone, name, email…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                style={{ ...input, paddingLeft: 32 }}
-              />
-            </div>
-            <select value={optIn} onChange={(e) => setOptIn(e.target.value)} style={input}>
-              <option value="">All statuses</option>
-              <option value="pending">Pending</option>
-              <option value="opted_in">Opted in</option>
-              <option value="opted_out">Opted out</option>
-            </select>
-            <button onClick={exportCSV} style={btnSecondary}><Download size={14} /> Export</button>
-          </div>
-
-          {importResult && (
-            <ImportResult result={importResult} onDismiss={() => setImportResult(null)} />
-          )}
-          {importing && <div style={infoBox}><Loader2 size={14} className="spin" /> Importing…</div>}
-
-          {/* Bulk actions */}
-          {selected.size > 0 && (
-            <div style={{ ...card, padding: 10, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 13, color: COLORS.muted }}>{selected.size} selected</span>
-              <button onClick={bulkOptIn} style={btnSecondary}><CheckSquare size={14} /> Opt-in</button>
-              <button onClick={bulkOptOut} style={btnSecondary}><XSquare size={14} /> Opt-out</button>
-              <BulkAddToList lists={lists} ids={Array.from(selected)} onDone={() => { setSelected(new Set()); refetch(); refetchLists(); }} />
-            </div>
-          )}
-
-          {/* Table — scrolls sideways on narrow screens instead of the page */}
-          <div style={{ ...card, overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-              <thead>
-                <tr>
-                  <th style={th}>
-                    <input type="checkbox"
-                           checked={contacts.length > 0 && selected.size === contacts.length}
-                           onChange={toggleAll} />
-                  </th>
-                  <th style={th}>Phone</th>
-                  <th style={th}>Name</th>
-                  <th style={th}>Email</th>
-                  <th style={th}>Tags</th>
-                  <th style={th}>Status</th>
-                  <th style={th}>24h</th>
-                  <th style={th}></th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading && (
-                  <tr><td colSpan={8} style={emptyRow}><Loader2 size={14} className="spin" /> Loading…</td></tr>
-                )}
-                {!loading && contacts.length === 0 && (
-                  <tr><td colSpan={8} style={emptyRow}>No contacts. Import a CSV or add one manually.</td></tr>
-                )}
-                {contacts.map((c) => {
-                  const opt = OPT_COLORS[c.opt_in_status] || OPT_COLORS.pending;
-                  return (
-                    <tr key={c.id}>
-                      <td style={td}>
-                        <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggle(c.id)} />
-                      </td>
-                      <td style={{ ...td, fontFamily: 'monospace' }}>{c.phone}</td>
-                      <td style={td}>{c.name}</td>
-                      <td style={td}>{c.email}</td>
-                      <td style={td}>{(c.tags || []).map((t) => <span key={t} style={tag}>{t}</span>)}</td>
-                      <td style={td}>
-                        <span style={{ ...badge, background: opt.bg, color: opt.color }}>{opt.label}</span>
-                      </td>
-                      <td style={td}>
-                        {c.within_24h_window
-                          ? <span style={{ ...badge, background: '#dcfce7', color: '#15803d' }}>open</span>
-                          : <span style={{ ...badge, background: 'var(--surface-sunken)', color: 'var(--text-secondary)' }}>closed</span>}
-                      </td>
-                      <td style={td}>
-                        <button onClick={() => deleteContact(c.id, refetch)}
-                                style={{ ...iconBtn, color: COLORS.danger }}>
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+      <div style={{ display: 'grid', gap: 16 }}>
+        <Tabs
+          tabs={CHANNEL_TABS.map((t) => ({ ...t, label: <ChannelBadge channel={t.value} /> }))}
+          value={channel}
+          onChange={switchChannel}
+          variant="underline"
+          ariaLabel="Contact channel"
+        />
+        <div role="tabpanel" aria-label={isWhatsApp ? 'WhatsApp contacts' : 'Telegram contacts'}>
+          {isWhatsApp ? (
+            <SplitLayout asideWidth={280} aside={<ListsPanel lists={lists} refetch={refetchLists} />}>
+              {table}
+            </SplitLayout>
+          ) : table}
         </div>
+      </div>
 
-      </SplitLayout>
-
-      {showCreate && (
-        <CreateContactModal onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); refetch(); }} />
-      )}
-
-      <style>{`.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      <CreateContactModal open={showCreate} onClose={() => setShowCreate(false)}
+        onCreated={() => { setShowCreate(false); refetch(); }} />
     </PageContainer>
   );
-}
-
-async function deleteContact(id, refetch) {
-  if (!window.confirm('Delete this contact?')) return;
-  await whatsappAPI.contacts.delete(id);
-  refetch();
 }
 
 function ImportResult({ result, onDismiss }) {
   if (result.error) {
     return (
-      <div style={{ ...errorBox, marginBottom: 12 }}>
-        <AlertCircle size={14} /> Import failed: {result.error}
-        <button onClick={onDismiss} style={{ marginLeft: 'auto', ...iconBtn }}>×</button>
-      </div>
+      <Alert variant="danger" title="Import failed" onClose={onDismiss}>{result.error}</Alert>
     );
   }
   return (
-    <div style={{ ...infoBox, marginBottom: 12 }}>
-      <span>
-        Imported {result.created} created · {result.updated} updated · {result.skipped} skipped
-        {result.errors?.length ? ` · ${result.errors.length} errors` : ''}
-      </span>
-      <button onClick={onDismiss} style={{ marginLeft: 'auto', ...iconBtn }}>×</button>
-    </div>
+    <Alert variant="success" onClose={onDismiss}>
+      Imported {result.created} created · {result.updated} updated · {result.skipped} skipped
+      {result.errors?.length ? ` · ${result.errors.length} errors` : ''}
+    </Alert>
   );
 }
 
@@ -262,68 +297,51 @@ function ListsPanel({ lists, refetch }) {
     refetch();
   }
   return (
-    <aside style={card}>
-      <header style={cardHeader}><h3 style={cardTitle}>Lists</h3></header>
-      <div style={{ padding: 14 }}>
-        <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="New list name"
-            style={input}
-          />
-          <button onClick={create} style={btnPrimary}><Plus size={14} /></button>
+    <Card padding="sm">
+      <Card.Header title="Lists" action={<Badge size="sm" variant="info">WhatsApp only</Badge>} />
+      <div className="filter-row">
+        <div className="filter-row__grow">
+          <Input aria-label="New list name" placeholder="New list name" value={name}
+            onChange={(e) => setName(e.target.value)} />
         </div>
-        {(lists || []).length === 0 && (
-          <div style={{ fontSize: 12, color: COLORS.muted }}>No lists yet.</div>
-        )}
-        {(lists || []).map((l) => (
-          <div key={l.id} style={listRow}>
-            <span style={{ fontWeight: 600, color: COLORS.text }}>{l.name}</span>
-            <span style={{ fontSize: 12, color: COLORS.muted }}>{l.contact_count} contacts</span>
-          </div>
-        ))}
+        <Button icon={Plus} aria-label="Create list" onClick={create} />
       </div>
-    </aside>
+      {(lists || []).length === 0 && <p className="table-muted">No lists yet.</p>}
+      <ul className="handoff-list contacts-lists">
+        {(lists || []).map((l) => (
+          <li key={l.id} className="contacts-lists__row">
+            <strong>{l.name}</strong>
+            <span className="table-muted">{l.contact_count} contacts</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
 function BulkAddToList({ lists, ids, onDone }) {
-  const [open, setOpen] = useState(false);
+  const options = (lists || []).map((l) => ({ value: String(l.id), label: `${l.name} (${l.contact_count})` }));
+  if (options.length === 0) {
+    return <Button variant="secondary" size="sm" icon={ListPlus} disabled>Add to list (create one first)</Button>;
+  }
   return (
-    <div style={{ position: 'relative' }}>
-      <button onClick={() => setOpen((v) => !v)} style={btnSecondary}>
-        <ListPlus size={14} /> Add to list
-      </button>
-      {open && (
-        <div style={{
-          position: 'absolute', top: '100%', left: 0, marginTop: 4,
-          background: 'var(--surface-card)', border: `1px solid ${COLORS.border}`, borderRadius: 8,
-          boxShadow: '0 8px 24px rgba(0,0,0,0.08)', minWidth: 200, zIndex: 10,
-        }}>
-          {(lists || []).length === 0 && (
-            <div style={{ padding: 12, fontSize: 13, color: COLORS.muted }}>No lists. Create one first.</div>
-          )}
-          {(lists || []).map((l) => (
-            <button
-              key={l.id}
-              onClick={async () => {
-                await whatsappAPI.contacts.addToList(ids, l.id);
-                setOpen(false);
-                onDone?.();
-              }}
-              style={dropdownItem}
-            >
-              {l.name} <span style={{ marginLeft: 'auto', color: COLORS.muted, fontSize: 11 }}>{l.contact_count}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <Select
+      aria-label="Add to list"
+      placeholder="Add to list…"
+      size="sm"
+      options={options}
+      value=""
+      fullWidth={false}
+      className="filter-row__select"
+      onChange={async (v) => {
+        await whatsappAPI.contacts.addToList(ids, Number(v));
+        onDone?.();
+      }}
+    />
   );
 }
 
-function CreateContactModal({ onClose, onCreated }) {
+function CreateContactModal({ open, onClose, onCreated }) {
   const [form, setForm] = useState({ phone: '', name: '', email: '', opt_in_status: 'pending' });
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -332,6 +350,8 @@ function CreateContactModal({ onClose, onCreated }) {
     setSaving(true);
     try {
       await whatsappAPI.contacts.create(form);
+      setForm({ phone: '', name: '', email: '', opt_in_status: 'pending' });
+      setError(null);
       onCreated();
     } catch (e) {
       setError(e.response?.data?.detail || JSON.stringify(e.response?.data) || e.message);
@@ -341,106 +361,27 @@ function CreateContactModal({ onClose, onCreated }) {
   }
 
   return (
-    <div style={modalBackdrop} onClick={onClose}>
-      <div style={modalBox} onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ marginTop: 0, color: COLORS.text }}>New Contact</h3>
-        <Field label="Phone (E.164)" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} placeholder="+91XXXXXXXXXX" />
-        <Field label="Name"  value={form.name}  onChange={(v) => setForm({ ...form, name: v })} />
-        <Field label="Email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
-        <label style={{ display: 'block', marginBottom: 12 }}>
-          <span style={fieldLabel}>Opt-in</span>
-          <select value={form.opt_in_status} onChange={(e) => setForm({ ...form, opt_in_status: e.target.value })} style={input}>
-            <option value="pending">Pending</option>
-            <option value="opted_in">Opted in</option>
-            <option value="opted_out">Opted out</option>
-          </select>
-        </label>
-        {error && <div style={errorBox}><AlertCircle size={14} /> {String(error)}</div>}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
-          <button onClick={onClose} style={btnSecondary}>Cancel</button>
-          <button onClick={save} disabled={saving} style={btnPrimary}>{saving ? 'Saving…' : 'Create'}</button>
-        </div>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="New WhatsApp contact"
+      size="sm"
+      footer={(
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button loading={saving} onClick={save}>Create</Button>
+        </>
+      )}
+    >
+      <div style={{ display: 'grid', gap: 12 }}>
+        <Input label="Phone (E.164)" value={form.phone} placeholder="+91XXXXXXXXXX"
+          onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        <Input label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <Input label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <Select label="Opt-in" options={OPT_IN_OPTIONS.slice(1)} value={form.opt_in_status}
+          onChange={(v) => setForm({ ...form, opt_in_status: v })} />
+        {error && <Alert variant="danger">{String(error)}</Alert>}
       </div>
-    </div>
+    </Modal>
   );
 }
-
-function Field({ label, value, onChange, placeholder }) {
-  return (
-    <label style={{ display: 'block', marginBottom: 12 }}>
-      <span style={fieldLabel}>{label}</span>
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} style={input} />
-    </label>
-  );
-}
-
-const card = { background: 'var(--surface-card)', border: `1px solid ${COLORS.border}`, borderRadius: 12 };
-const cardHeader = {
-  padding: '12px 16px', borderBottom: `1px solid ${COLORS.border}`,
-  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-};
-const cardTitle = { margin: 0, fontSize: 14, fontWeight: 700, color: COLORS.text };
-const input = {
-  width: '100%', padding: '9px 12px', borderRadius: 8,
-  border: `1px solid ${COLORS.border}`, fontSize: 13, outline: 'none', boxSizing: 'border-box',
-};
-const fieldLabel = {
-  display: 'block', fontSize: 12, fontWeight: 600,
-  color: COLORS.muted, textTransform: 'uppercase', letterSpacing: '0.04em',
-  marginBottom: 4,
-};
-const btnPrimary = {
-  display: 'inline-flex', alignItems: 'center', gap: 6,
-  padding: '8px 14px', borderRadius: 8, border: 'none',
-  background: 'linear-gradient(135deg, #00CCF5, #00A8D8)', color: '#fff',
-  fontWeight: 600, fontSize: 13, cursor: 'pointer',
-};
-const btnSecondary = {
-  display: 'inline-flex', alignItems: 'center', gap: 6,
-  padding: '8px 14px', borderRadius: 8, border: `1px solid ${COLORS.border}`,
-  background: 'var(--surface-card)', color: COLORS.text, fontWeight: 600, fontSize: 13, cursor: 'pointer',
-};
-const iconBtn = {
-  background: 'transparent', border: 'none', padding: 4, cursor: 'pointer',
-};
-const th = {
-  textAlign: 'left', padding: '10px 14px', fontSize: 11,
-  textTransform: 'uppercase', letterSpacing: '0.04em',
-  color: COLORS.muted, fontWeight: 600, borderBottom: `1px solid ${COLORS.border}`,
-};
-const td = { padding: '10px 14px', borderBottom: '1px solid var(--surface-sunken)', color: COLORS.text };
-const emptyRow = { padding: 24, textAlign: 'center', color: COLORS.muted };
-const badge = { display: 'inline-flex', padding: '3px 8px', borderRadius: 999, fontSize: 11, fontWeight: 600 };
-const tag = {
-  display: 'inline-block', padding: '2px 8px', borderRadius: 999,
-  background: 'var(--surface-sunken)', color: 'var(--text-secondary)', fontSize: 11, marginRight: 4,
-};
-const listRow = {
-  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-  padding: '8px 10px', borderRadius: 8, marginBottom: 4, background: 'var(--surface-sunken)',
-};
-const dropdownItem = {
-  display: 'flex', alignItems: 'center', width: '100%',
-  padding: '8px 12px', background: 'transparent', border: 'none',
-  textAlign: 'left', cursor: 'pointer', fontSize: 13, color: COLORS.text,
-};
-const errorBox = {
-  display: 'flex', alignItems: 'center', gap: 8,
-  padding: '8px 12px', borderRadius: 8,
-  background: '#fef2f2', color: COLORS.danger,
-  border: '1px solid #fecaca', fontSize: 12,
-};
-const infoBox = {
-  display: 'flex', alignItems: 'center', gap: 8,
-  padding: '10px 12px', borderRadius: 8,
-  background: '#eff6ff', color: '#1d4ed8',
-  border: '1px solid #bfdbfe', fontSize: 13,
-};
-const modalBackdrop = {
-  position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)',
-  display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100,
-};
-const modalBox = {
-  background: 'var(--surface-card)', borderRadius: 14, padding: 24,
-  width: '100%', maxWidth: 460, boxShadow: '0 20px 50px rgba(0,0,0,0.18)',
-};

@@ -17,6 +17,7 @@ import {
 } from 'recharts';
 
 import useDashboardToday from '../../hooks/useDashboardToday';
+import MessagingChannelsCard from './MessagingChannelsCard';
 
 /**
  *
@@ -27,6 +28,8 @@ import useDashboardToday from '../../hooks/useDashboardToday';
  *   ├──────────┬──────────┬──────────┬──────────────────────────┤
  *   │ Posts    │ Inbox    │ Leads    │ Campaigns                │
  *   ├──────────┴──────────┴──────────┴──────────────────────────┤
+ *   │ Messaging today: WhatsApp | Telegram (or "Connect …")       │
+ *   ├─────────────────────────────────────────────────────────────┤
  *   │ 30-day engagement chart                                     │
  *   ├─────────────────────────────────┬──────────────────────────┤
  *   │ Recent activity                 │ Pending approvals        │
@@ -63,6 +66,9 @@ export default function TodayDashboard() {
         <LeadsTile  leads={data.leads} />
         <CampaignsTile campaigns={data.campaigns} />
       </div>
+
+      {/* WhatsApp and Telegram side by side, with "Connect" for a missing one. */}
+      {data.messaging?.by_channel && <MessagingChannelsCard byChannel={data.messaging.by_channel} />}
 
       {/* 30-day engagement chart. Auto-hides when the client has no metrics
           rows yet (very common for fresh workspaces). */}

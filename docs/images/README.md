@@ -9,5 +9,8 @@ Drop screenshots referenced by the docs here (PNG). Filenames referenced:
 - bot-builder.png — Click-to-WhatsApp flow editor
 - composer.png — post composer + scheduler
 - inbox.png — unified inbox
+- ai-agent.png, ai-agent-conversation.png, ai-agent-performance.png — AI agent (docs/AI_AGENT.md)
+- messaging-overview.png, bot-conversations-channels.png, bot-flows-runs-on.png,
+  contacts-telegram.png, flow-test-telegram.png — Telegram everywhere (docs/CONNECT_TELEGRAM.md, README)
 
 1280×640 is a good size for the social-preview/hero; UI shots can be full-resolution.

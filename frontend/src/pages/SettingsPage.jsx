@@ -12,6 +12,8 @@ import { useAuth } from '../hooks/useAuth';
 import { useOAuthStatus, useLookups } from '../hooks/useData';
 import { clientsAPI } from '../services/api';
 import ConnectedAccounts from '../components/ui/ConnectedAccounts';
+import MessagingChannelsConnect from '../components/ui/MessagingChannelsConnect';
+import SectionHeader from '../components/ui/SectionHeader';
 import CompetitorSection from '../components/ui/CompetitorSection';
 import PageHeader from '../components/layout/PageHeader';
 import SegmentedTabs from '../components/ui/SegmentedTabs';
@@ -439,11 +441,20 @@ export default function SettingsPage({ clientId: propClientId }) {
 
       {/* Tab Content */}
       {activeTab === 'accounts' && (
-        <ConnectedAccounts
-          clientId={clientId}
-          status={status}
-          onRefresh={refetch}
-        />
+        <>
+          <ConnectedAccounts
+            clientId={clientId}
+            status={status}
+            onRefresh={refetch}
+          />
+          <div style={{ marginTop: 24 }}>
+            <SectionHeader title="Messaging channels" description="Where your bot flows and AI agent talk to customers" />
+            <MessagingChannelsConnect
+              clientId={propClientId}
+              basePath={(user?.role === 'superadmin' || user?.role === 'staff') ? '/admin' : '/dashboard'}
+            />
+          </div>
+        </>
       )}
 
       {activeTab === 'profile' && (

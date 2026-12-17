@@ -169,6 +169,7 @@ export default function AnimatedDashboardMockup() {
               <ChannelRow name="Facebook"  pct={52} tone="#1877F2" delay={1.6} />
               <ChannelRow name="WhatsApp"  pct={41} tone="#25D366" delay={1.8} />
               <ChannelRow name="YouTube"   pct={28} tone="#FF0000" delay={2.0} />
+              <ChannelRow name="Telegram"  pct={19} tone="#229ED9" delay={2.2} />
             </div>
           </div>
         </div>

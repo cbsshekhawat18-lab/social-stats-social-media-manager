@@ -474,6 +474,13 @@ AI_STREAMING_ENABLED      = os.environ.get('AI_STREAMING_ENABLED', 'true').lower
 AI_TOOL_USE_ENABLED       = os.environ.get('AI_TOOL_USE_ENABLED', 'true').lower() == 'true'
 AI_RAG_ENABLED            = os.environ.get('AI_RAG_ENABLED', 'false').lower() == 'true'
 
+# Optional semantic search for the bot knowledge base (AI agent / ai_chat).
+# Off unless VOYAGE_API_KEY is set; keyword + trigram search is used either way.
+VOYAGE_API_KEY                = os.environ.get('VOYAGE_API_KEY', '')
+VOYAGE_API_BASE_URL           = os.environ.get('VOYAGE_API_BASE_URL', 'https://api.voyageai.com/v1').strip().rstrip('/')
+KNOWLEDGE_EMBEDDINGS_PROVIDER = os.environ.get('KNOWLEDGE_EMBEDDINGS_PROVIDER', 'voyage').strip().lower()
+KNOWLEDGE_EMBEDDINGS_MODEL    = os.environ.get('KNOWLEDGE_EMBEDDINGS_MODEL', 'voyage-3.5-lite').strip()
+
 # ── Real-time webhooks ────────────────────────────────
 # Used to verify Meta Page webhook subscriptions. Configure on the Meta app's
 # webhooks page; Meta hits GET /api/webhooks/meta/ once with this token.

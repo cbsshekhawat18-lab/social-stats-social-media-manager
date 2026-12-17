@@ -2,9 +2,77 @@
 
 ## [Unreleased]
 
-**Telegram bots**, **bring your own WhatsApp provider**, and the WhatsApp bot
-builder: engine fixes, flow versions, validation, AI nodes and analytics. See
-`docs/CONNECT_TELEGRAM.md` and `docs/CONNECT_WHATSAPP.md`.
+An **AI agent** for WhatsApp and Telegram, **Telegram everywhere** in the bot
+pages, **Telegram bots**, **bring your own WhatsApp provider**, and the WhatsApp
+bot builder: engine fixes, flow versions, validation, AI nodes and analytics.
+See `docs/AI_AGENT.md`, `docs/CONNECT_TELEGRAM.md` and `docs/CONNECT_WHATSAPP.md`.
+
+### AI agent
+
+- New **Messaging → AI Agent** page (Setup, Knowledge, Test chat,
+  Performance). When turned on, Claude answers WhatsApp and Telegram messages
+  that **no flow handles**; flows always run first, and anything the agent
+  can't take goes to the Inbox as before. Off by default.
+- Tools, each switchable: save a lead (tagged `ai_agent`, one per
+  conversation), update the contact (name, email, add tags), hand off to a
+  person, search the knowledge base, and read-only **https** lookups you
+  configure (SSRF-checked, 5 s timeout, 2 KB, no credentials sent).
+- Safety: the agent acts only on the customer it is talking to; customer text,
+  knowledge and lookup results are treated as data, not instructions;
+  hand-off words (`human`, `agent`, …) pass the chat to a person at once.
+- Limits: per-channel switch, working hours, replies per conversation
+  (default 40), tool calls per reply (default 3), an optional monthly message
+  budget, and the existing `AI_PER_CLIENT_DAILY_LIMIT`. On a limit or an AI
+  error the customer is told a teammate will reply and the chat is handed off.
+- Memory: long conversations keep a running summary refreshed every 8 turns.
+  **AI chat** nodes in flows use it too, and their default turn limit is now
+  **40** (was 12).
+- The system prompt knows the channel and formats replies for it (no markdown
+  on Telegram).
+- Test chat runs tools in dry-run mode: nothing is saved or sent.
+- Optional **semantic knowledge search** with Voyage AI (`VOYAGE_API_KEY`).
+  Vectors are stored as JSON (no `pgvector` needed); search falls back to
+  keywords if Voyage is unreachable. New command `reindex_knowledge`.
+- New endpoints: `GET/PUT /api/ai-agent/config/`, `POST /api/ai-agent/test/`,
+  `GET /api/ai-agent/stats/`. Agent conversations have
+  `triggered_via = ai_agent`.
+- **Upgrading:** run `migrate` (0072). New optional settings `VOYAGE_API_KEY`,
+  `VOYAGE_API_BASE_URL`, `KNOWLEDGE_EMBEDDINGS_PROVIDER`,
+  `KNOWLEDGE_EMBEDDINGS_MODEL`. Restart Celery (new task
+  `index_knowledge_doc`). Turning the agent on sends customer messages to
+  Anthropic; review your privacy notice.
+
+### Telegram everywhere
+
+- **Conversations**, **Leads**, the **Hand-off queue** and **Analytics** have a
+  channel filter and show a WhatsApp or Telegram badge with the contact's
+  name (never the internal `tg:` id). Analytics has a per-channel breakdown.
+- **Contacts** has WhatsApp and Telegram tabs (`?channel=telegram`).
+- **Messaging overview** (new sidebar item) and the client dashboard show
+  today's conversations, leads and waiting hand-offs per channel, with a
+  connect button for a channel that isn't set up. **Settings → Accounts** and
+  onboarding show both channels' connection status.
+- Flow cards show **Runs on**. **Test mode** can simulate a Telegram customer
+  (pick one of your Telegram contacts). The node inspector notes how a node
+  behaves on Telegram.
+- Campaigns, templates, lists and click-to-WhatsApp ads are marked
+  **WhatsApp only**. The Inbox pill now reads **Telegram**.
+- API, all additive: `channel` filter on `/api/bot-conversations/` and
+  `/api/leads/`; `contact_display`, `contact_channel` and `contact_username` on
+  conversations and leads, `contact_display` on inbox threads; `channels` on the flow list;
+  `messaging.by_channel` on `/api/dashboard/today/`; `channel` in bot
+  analytics; `{"channel": "telegram", "contact_id"}` on
+  `POST /api/bot-flows/<id>/test/`.
+- Admin client switcher: picking a client now sticks (it only opened the
+  client's page before), and the messaging and AI agent pages use it. The
+  admin bot pages keep the Messaging sidebar open, the breadcrumb writes
+  "AI Agent", and sidebar headings with nothing you can open are hidden.
+- Phones: wide tables scroll inside their card instead of widening the whole
+  page (contacts, leads, flow analytics), the GDPR request form fits, and the
+  onboarding stepper shows icons only so its labels don't overlap.
+- Marketing pages, the changelog page and the Privacy Policy, Terms and GDPR
+  pages mention the AI agent, Telegram and Voyage AI. **Have the legal pages
+  reviewed before you rely on them.**
 
 ### Telegram
 
@@ -17,7 +85,7 @@ builder: engine fixes, flow versions, validation, AI nodes and analytics. See
 - `t.me/<bot>?start=CODE` deep links start link-referral flows. `/stop` opts a
   user out, `/start` opts them back in. Group chats are ignored.
 - Every message and bot reply is copied to the unified Inbox (platform
-  `telegram`, pill **TG**); a thread is unread only when no flow handled the
+  `telegram`, pill **Telegram**); a thread is unread only when no flow handled the
   message, and Inbox replies go out through the bot.
 - Leads from Telegram have `source_channel = telegram` and no phone number.
 - The token is stored encrypted and never returned, logged or put in error

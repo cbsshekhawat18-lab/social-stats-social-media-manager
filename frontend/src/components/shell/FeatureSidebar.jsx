@@ -17,7 +17,7 @@ import {
   Star, AtSign,
   Zap, Film,
   Bell, ShieldCheck, ClipboardCheck,
-  Mic, Sparkles,
+  Mic, Sparkles, BrainCircuit,
   Bot, MessageSquare, Megaphone, UserPlus,
   BookOpen,
 } from 'lucide-react';
@@ -44,8 +44,14 @@ export default function FeatureSidebar({
   onSelectClient,
 }) {
   const location = useLocation();
+  const { can } = useAuth();
 
   const navSet = NAV_SETS[module] || NAV_SETS.analytics;
+  // A section whose items the user may not open isn't shown at all (no
+  // heading over an empty list).
+  const visibleSections = (navSet.sections || []).filter(
+    (section) => section.items.some((item) => !item.permission || can(item.permission)),
+  );
 
   return (
     <aside
@@ -102,7 +108,7 @@ export default function FeatureSidebar({
         {navSet.empty ? (
           <EmptyModule message={navSet.empty} />
         ) : (
-          navSet.sections.map((section) => (
+          visibleSections.map((section) => (
             <Section key={section.title} title={section.title}>
               {section.items.map((item) => (
                 <PermissionGate key={item.path} code={item.permission}>
@@ -444,6 +450,7 @@ const NAV_SETS = {
       {
         title: 'Inbox',
         items: [
+          { label: 'Overview', icon: LayoutDashboard, path: '', end: true, permission: 'whatsapp.view_inbox' },
           { label: 'All conversations', icon: Inbox, path: '/inbox', permission: 'whatsapp.view_inbox' },
         ],
       },
@@ -459,6 +466,7 @@ const NAV_SETS = {
       {
         title: 'Conversational AI',
         items: [
+          { label: 'AI Agent',      icon: BrainCircuit,       path: '/ai-agent',            permission: 'bot.view' },
           { label: 'Bot Flows',     icon: Bot,            path: '/admin/bot-flows',     permission: 'bot.view' },
           { label: 'Conversations', icon: MessageSquare,  path: '/admin/conversations', permission: 'bot.view' },
           { label: 'Handoff Queue', icon: UserPlus,       path: '/admin/handoff',       permission: 'bot.view' },

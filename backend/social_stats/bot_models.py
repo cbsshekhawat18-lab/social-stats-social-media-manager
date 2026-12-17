@@ -467,6 +467,112 @@ class BotKnowledgeDoc(models.Model):
         return f'BotKnowledgeDoc<{self.title} client#{self.client_id}>'
 
 
+class BotKnowledgePassage(models.Model):
+    """One retrieval-sized chunk of a BotKnowledgeDoc, with its embedding.
+
+    Only written when semantic search is configured (VOYAGE_API_KEY): a Celery
+    task re-cuts the document into passages and embeds them whenever it is
+    saved. Keyword retrieval never reads this table, so with semantic search
+    off nothing here is used.
+
+    `embedding` is a plain JSON float list rather than a pgvector column so
+    the migration runs on any PostgreSQL (the stock postgres images ship
+    without the extension); similarity is computed in Python over one
+    workspace's passages, which is fast at knowledge-base sizes.
+    """
+    doc        = models.ForeignKey(BotKnowledgeDoc, on_delete=models.CASCADE, related_name='passages')
+    client     = models.ForeignKey('social_stats.Client', on_delete=models.CASCADE,
+                                   related_name='bot_knowledge_passages')
+    position   = models.PositiveIntegerField(default=0)
+    text       = models.TextField()
+    embedding  = models.JSONField(null=True, blank=True)
+    embedding_model = models.CharField(max_length=80, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        app_label = 'social_stats'
+        ordering = ['doc_id', 'position']
+        indexes = [models.Index(fields=['client', 'doc'])]
+
+    def __str__(self):
+        return f'BotKnowledgePassage<doc#{self.doc_id} #{self.position}>'
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# AIAgentConfig — the workspace's always-on AI agent
+# ─────────────────────────────────────────────────────────────────────────────
+AI_AGENT_TOOLS = ('capture_lead', 'update_contact', 'handoff_to_human', 'search_knowledge', 'lookup')
+AI_AGENT_DEFAULT_TOOLS = ['capture_lead', 'update_contact', 'handoff_to_human', 'search_knowledge']
+AI_AGENT_DEFAULT_HANDOFF_KEYWORDS = ['human', 'agent', 'representative', 'real person', 'talk to someone']
+
+
+def _default_agent_tools():
+    return list(AI_AGENT_DEFAULT_TOOLS)
+
+
+def _default_handoff_keywords():
+    return list(AI_AGENT_DEFAULT_HANDOFF_KEYWORDS)
+
+
+class AIAgentConfig(models.Model):
+    """Settings of the AI agent that answers WhatsApp / Telegram messages no
+    flow handles. Flows always take priority (see bot_engine/runner.py)."""
+    TONE_CHOICES = [
+        ('friendly',     'Friendly'),
+        ('professional', 'Professional'),
+        ('casual',       'Casual'),
+        ('concise',      'Short and to the point'),
+    ]
+    MODEL_TIER_CHOICES = [
+        ('fast',  'Fast (cheaper)'),
+        ('smart', 'Smart (better answers, costs more)'),
+    ]
+
+    client     = models.OneToOneField('social_stats.Client', on_delete=models.CASCADE,
+                                      related_name='ai_agent_config')
+    is_enabled = models.BooleanField(default=False)
+
+    persona       = models.TextField(blank=True)
+    business_name = models.CharField(max_length=200, blank=True)
+    tone          = models.CharField(max_length=20, choices=TONE_CHOICES, default='friendly')
+    greeting      = models.TextField(blank=True)
+
+    # Which channels the agent answers on: ['whatsapp', 'telegram']; empty = all.
+    channels      = models.JSONField(default=list, blank=True)
+    use_knowledge = models.BooleanField(default=True)
+    allowed_tools = models.JSONField(default=_default_agent_tools, blank=True)
+    # Business-defined read-only HTTPS GET lookups for the `lookup` tool:
+    # [{name, description, url_template, params: [..]}]
+    lookups       = models.JSONField(default=list, blank=True)
+
+    max_turns_per_conversation = models.PositiveIntegerField(default=40)
+    max_tool_calls_per_turn    = models.PositiveIntegerField(default=3)
+    monthly_message_budget     = models.PositiveIntegerField(null=True, blank=True)   # null = unlimited
+
+    handoff_keywords   = models.JSONField(default=_default_handoff_keywords, blank=True)
+    working_hours_only = models.BooleanField(default=False)
+    # Same shape as BotFlow.business_hours.
+    business_hours     = models.JSONField(default=dict, blank=True)
+
+    model_tier = models.CharField(max_length=10, choices=MODEL_TIER_CHOICES, default='fast')
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        app_label = 'social_stats'
+        verbose_name = 'AI agent config'
+
+    def __str__(self):
+        return f'AIAgentConfig<client#{self.client_id} {"on" if self.is_enabled else "off"}>'
+
+    def answers_on(self, channel: str) -> bool:
+        return not self.channels or channel in self.channels
+
+    def tool_enabled(self, name: str) -> bool:
+        return name in (self.allowed_tools or [])
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # CTWACampaign — links a BotFlow to specific Meta CTWA ads
 # ─────────────────────────────────────────────────────────────────────────────
@@ -504,3 +610,26 @@ class CTWACampaign(models.Model):
 
     def __str__(self):
         return f'CTWACampaign<{self.name} client#{self.client_id} flow#{self.flow_id}>'
+
+
+# ── Semantic search: re-index a knowledge document whenever it is saved ──────
+from django.db import transaction  # noqa: E402
+from django.db.models.signals import post_save  # noqa: E402
+from django.dispatch import receiver  # noqa: E402
+
+
+@receiver(post_save, sender=BotKnowledgeDoc)
+def _queue_knowledge_index(sender, instance, **kwargs):
+    from .bot_engine.embeddings import semantic_search_enabled
+    if not semantic_search_enabled():
+        return
+
+    def _queue():
+        from .bot_engine.tasks import index_knowledge_doc
+        try:
+            index_knowledge_doc.delay(instance.pk)
+        except Exception:  # noqa: BLE001 — a broker hiccup must not break saving the doc
+            import logging
+            logging.getLogger(__name__).exception('could not queue knowledge indexing for doc %s', instance.pk)
+
+    transaction.on_commit(_queue)

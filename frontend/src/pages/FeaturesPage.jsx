@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  BarChart3, PenSquare, Inbox, Sparkles, Zap, FileText, Users, ShieldCheck,
+  Bot, BarChart3, PenSquare, Inbox, Sparkles, Zap, FileText, Users, ShieldCheck,
   ArrowRight, Check,
 } from 'lucide-react';
 
@@ -63,6 +63,21 @@ const FEATURES = [
       'Sentiment + intent tagging out of the box',
       'AI reply suggestions in your brand voice',
       'Assign, snooze, and resolve workflows',
+    ],
+  },
+  {
+    id: 'bots',
+    icon: Bot,
+    color: '#34d399',
+    eyebrow: 'Bots & AI agent',
+    title: 'Answer customers on WhatsApp and Telegram.',
+    body:
+      'Build bot flows in a visual editor and run the same flows on WhatsApp and your Telegram bot. Optionally turn on an AI agent that answers when no flow matches and hands off to your team when asked.',
+    bullets: [
+      'One flow, both channels (Click-to-WhatsApp ad flows stay on WhatsApp)',
+      'AI agent tools you choose: save leads, update contacts, hand off',
+      'Answers grounded in your knowledge base',
+      'Leads, handoffs and analytics split by channel',
     ],
   },
   {

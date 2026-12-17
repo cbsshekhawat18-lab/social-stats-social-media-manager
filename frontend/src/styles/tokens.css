@@ -57,6 +57,12 @@
   --danger:     #ef4444;  --danger-bg:     rgba(239,  68,  68, 0.10);
   --info:       #3b82f6;  --info-bg:       rgba( 59, 130, 246, 0.10);
 
+  /* ── Messaging channels (brand colours; text on them uses --text-on-brand) */
+  --channel-whatsapp:    #25D366;
+  --channel-whatsapp-bg: rgba(37, 211, 102, 0.12);
+  --channel-telegram:    #229ED9;
+  --channel-telegram-bg: rgba(34, 158, 217, 0.12);
+
   /* ── Module accents ───────────────────────────────────────────────────── */
   --module-analytics: #00CCF5;
   --module-messaging: #10b981;

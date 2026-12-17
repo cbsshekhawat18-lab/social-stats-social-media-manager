@@ -360,13 +360,15 @@ function buildPages(basePath) {
     { id: 'analytics-caption',   label: 'Caption Writer', hint: 'AI-powered captions',   icon: Wand2,           path: `${basePath}/analytics/caption-writer` },
     { id: 'analytics-ideas',     label: 'Post Ideas',     hint: 'AI content brainstorm', icon: Lightbulb,       path: `${basePath}/analytics/post-ideas` },
     // Messaging
-    { id: 'messaging-dashboard', label: 'Messaging dashboard', hint: 'WhatsApp overview', icon: MessageCircle,   path: `${basePath}/messaging` },
+    { id: 'messaging-dashboard', label: 'Messaging overview', hint: 'WhatsApp & Telegram', icon: MessageCircle,   path: `${basePath}/messaging` },
     { id: 'messaging-inbox',     label: 'Inbox',           hint: 'Conversations',         icon: Inbox,           path: `${basePath}/messaging/inbox` },
     { id: 'messaging-campaigns', label: 'Campaigns',       hint: 'Broadcast outreach',    icon: Send,            path: `${basePath}/messaging/campaigns` },
     { id: 'messaging-templates', label: 'Templates',       hint: 'Approved templates',    icon: FileType,        path: `${basePath}/messaging/templates` },
     { id: 'messaging-contacts',  label: 'Contacts',        hint: 'Audience',              icon: Users2,          path: `${basePath}/messaging/contacts` },
+    { id: 'messaging-contacts-tg', label: 'Telegram contacts', hint: 'People who messaged your bot', icon: Send,     path: `${basePath}/messaging/contacts?channel=telegram` },
     { id: 'messaging-account',   label: 'WhatsApp account', hint: 'Provider setup',        icon: Settings,        path: `${basePath}/messaging/account` },
-    { id: 'messaging-telegram',  label: 'Telegram bot',    hint: 'Connect a Telegram bot', icon: Send,            path: `${basePath}/messaging/telegram` },
+    { id: 'messaging-telegram',  label: 'Connect Telegram bot', hint: 'Telegram bot settings', icon: Send,        path: `${basePath}/messaging/telegram` },
+    { id: 'messaging-ai-agent',  label: 'Open AI Agent',   hint: 'Always-on AI assistant for WhatsApp & Telegram', icon: Sparkles, path: `${basePath}/messaging/ai-agent` },
   ];
 }
 

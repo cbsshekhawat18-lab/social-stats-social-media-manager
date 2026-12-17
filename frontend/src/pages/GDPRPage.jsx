@@ -29,7 +29,7 @@ export default function GDPRPage() {
       eyebrow="GDPR"
       title="GDPR Compliance"
       effectiveDate="2026-01-01"
-      lastUpdated="2026-04-15"
+      lastUpdated="2026-12-17"
       intro="If you're an EU/EEA resident or a customer with EU/EEA users, this page explains how Social Stats honours the General Data Protection Regulation (GDPR)."
       sections={[
         {
@@ -88,6 +88,9 @@ export default function GDPRPage() {
                 <li><strong>Anthropic</strong> — AI features (zero data retention contractually).</li>
                 <li><strong>Sentry</strong> — error monitoring.</li>
                 <li><strong>Postmark</strong> — transactional email.</li>
+                <li><strong>Your WhatsApp provider</strong> — only if you connect WhatsApp (Meta&apos;s Cloud API or the provider you choose).</li>
+                <li><strong>Telegram</strong> — only if you connect a Telegram bot.</li>
+                <li><strong>Voyage AI</strong> — only if semantic knowledge-base search is turned on.</li>
               </ul>
               <p>
                 We notify customers 30 days before adding new sub-processors. The current list is always available at{' '}
@@ -180,7 +183,7 @@ function GDPRRequestForm() {
 
   return (
     <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 8 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }} className="gdpr-row">
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }} className="gdpr-row">
         <Input label="Your name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" size="md" />
         <Input label="Your email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" size="md" />
       </div>
@@ -197,7 +200,7 @@ function GDPRRequestForm() {
       />
       <Button type="submit" size="md" loading={submitting}>Submit request</Button>
       <style>{`
-        @media (max-width: 640px) { .gdpr-row { grid-template-columns: 1fr !important; } }
+        @media (max-width: 640px) { .gdpr-row { grid-template-columns: minmax(0, 1fr) !important; } }
       `}</style>
     </form>
   );

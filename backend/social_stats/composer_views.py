@@ -51,12 +51,23 @@ from .marketplace_permissions import (
     check_action, deny_response, approval_pending_response,
 )
 from .activity_logger import log_activity_for_request
+from .post_audit import (
+    AuditActorMixin, StaleRevision, check_expected_revision, clear_approval, current_revision,
+    mark_approved, publish_allowed, record_event,
+)
 
 logger = logging.getLogger(__name__)
 
 
+def _stale_response(exc):
+    return Response({
+        'detail': 'This post changed since you opened it. Reload to review the latest version.',
+        'code': 'stale_revision', 'current_revision': exc.current,
+    }, status=409)
+
+
 # ── Unified posts ─────────────────────────────────────────────────────────────
-class UnifiedPostViewSet(TenantScopedMixin, viewsets.ModelViewSet):
+class UnifiedPostViewSet(AuditActorMixin, TenantScopedMixin, viewsets.ModelViewSet):
     queryset = UnifiedPost.objects.prefetch_related('publish_logs').all()
 
     def get_serializer_class(self):
@@ -181,6 +192,7 @@ class UnifiedPostViewSet(TenantScopedMixin, viewsets.ModelViewSet):
                 'post_id':    post.id,
                 'platforms':  list(post.target_platforms or []),
                 'scheduled':  False,
+                'revision':   current_revision(post).number,
             },
             target_object_type='UnifiedPost',
             target_object_id=post.id,
@@ -191,7 +203,7 @@ class UnifiedPostViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         if verdict == 'approval_required':
             return approval_pending_response(ctx['approval'])
 
-        if post.client.requires_approval and not post.approved_by_id:
+        if not publish_allowed(post):
             post.status = 'pending_approval'
             post.save(update_fields=['status'])
             from .notification_watchers import notify_approver_for_post
@@ -236,8 +248,13 @@ class UnifiedPostViewSet(TenantScopedMixin, viewsets.ModelViewSet):
         if dt < timezone.now():
             return Response({'detail': 'scheduled_at must be in the future'}, status=400)
         post.scheduled_at = dt
-        post.status = 'scheduled'
+        # A workspace that requires approval keeps the time but waits for an
+        # approval of this exact version before it can be scheduled.
+        post.status = 'scheduled' if publish_allowed(post) else 'pending_approval'
         post.save(update_fields=['scheduled_at', 'status'])
+        if post.status == 'pending_approval':
+            from .notification_watchers import notify_approver_for_post
+            notify_approver_for_post.delay(post.id)
         return Response(UnifiedPostSerializer(post).data)
 
     @action(detail=True, methods=['post'])
@@ -315,16 +332,100 @@ class UnifiedPostViewSet(TenantScopedMixin, viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
-        post = self.get_object()
-        if post.status != 'pending_approval':
-            return Response({'detail': f'Post is not pending approval (status={post.status})'}, status=400)
-        post.approved_by = request.user
-        post.approved_at = timezone.now()
-        post.status = 'queued'
-        post.scheduled_at = post.scheduled_at or timezone.now()
-        post.save(update_fields=['approved_by', 'approved_at', 'status', 'scheduled_at'])
-        publish_unified_post.delay(post.id)
+        """Approve the post's current version. Body (optional): `revision`, the
+        version the approver reviewed (409 `stale_revision` if it changed
+        since), and `note`. A future scheduled time is kept; otherwise the
+        post publishes now."""
+        with transaction.atomic():
+            post = UnifiedPost.objects.select_for_update().select_related('client').get(pk=self.get_object().pk)
+            if post.status != 'pending_approval':
+                return Response({'detail': f'Post is not pending approval (status={post.status})'}, status=400)
+            try:
+                mark_approved(post, actor=request.user, channel='team',
+                              note=str(request.data.get('note') or '').strip()[:2000],
+                              expected_revision=request.data.get('revision'))
+            except StaleRevision as exc:
+                return _stale_response(exc)
+            if post.scheduled_at and post.scheduled_at > timezone.now():
+                post.status = 'scheduled'
+                post.save(update_fields=['status'])
+                publish = False
+            else:
+                post.status = 'queued'
+                post.scheduled_at = post.scheduled_at or timezone.now()
+                post.save(update_fields=['status', 'scheduled_at'])
+                publish = True
+        if publish:
+            publish_unified_post.delay(post.id)
+        log_activity_for_request(
+            request, post.client, action_type='post_approved',
+            description=f'Approved version {post.revision_number} of a post',
+            target_object_type='UnifiedPost', target_object_id=post.id,
+            metadata={'revision': post.revision_number},
+        )
         return Response(UnifiedPostSerializer(post).data)
+
+    @action(detail=True, methods=['post'])
+    def request_changes(self, request, pk=None):
+        """Ask for changes. Body: `note` (required), `revision` (optional).
+        Clears any approval; a scheduled post in a workspace that requires
+        approval goes back to waiting."""
+        from .calendar_planner_models import PostComment
+        note = str(request.data.get('note') or '').strip()[:2000]
+        if not note:
+            return Response({'detail': 'Please write what should change.', 'code': 'note_required'}, status=400)
+        with transaction.atomic():
+            post = UnifiedPost.objects.select_for_update().select_related('client').get(pk=self.get_object().pk)
+            if post.status not in ('draft', 'pending_approval', 'scheduled', 'failed'):
+                return Response({'detail': f'A {post.status.replace("_", " ")} post can\'t be sent back.',
+                                 'code': 'not_reviewable'}, status=400)
+            try:
+                check_expected_revision(post, request.data.get('revision'))
+            except StaleRevision as exc:
+                return _stale_response(exc)
+            clear_approval(post)
+            if post.client.requires_approval and post.status == 'scheduled':
+                post.status = 'pending_approval'
+                post.save(update_fields=['status'])
+            record_event(post, 'changes_requested', revision=current_revision(post), note=note)
+            PostComment.objects.create(client_id=post.client_id, unified_post=post, author=request.user,
+                                       body=note, kind='changes_requested')
+        log_activity_for_request(
+            request, post.client, action_type='post_changes_requested',
+            description='Asked for changes on a post',
+            target_object_type='UnifiedPost', target_object_id=post.id,
+        )
+        return Response(UnifiedPostSerializer(post).data)
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        """Reject and cancel the post. Body: `reason` (required)."""
+        from .calendar_planner_models import PostComment
+        reason = str(request.data.get('reason') or '').strip()[:2000]
+        if not reason:
+            return Response({'detail': 'Please give a reason.', 'code': 'reason_required'}, status=400)
+        with transaction.atomic():
+            post = UnifiedPost.objects.select_for_update().select_related('client').get(pk=self.get_object().pk)
+            if post.status not in ('draft', 'pending_approval', 'scheduled', 'failed'):
+                return Response({'detail': f'A {post.status.replace("_", " ")} post can\'t be rejected.',
+                                 'code': 'not_reviewable'}, status=400)
+            clear_approval(post)
+            post.status = 'cancelled'
+            post.save(update_fields=['status'])
+            record_event(post, 'rejected', revision=current_revision(post), note=reason)
+            PostComment.objects.create(client_id=post.client_id, unified_post=post, author=request.user,
+                                       body=reason, kind='comment')
+        log_activity_for_request(
+            request, post.client, action_type='post_rejected', description='Rejected a post',
+            target_object_type='UnifiedPost', target_object_id=post.id,
+        )
+        return Response(UnifiedPostSerializer(post).data)
+
+    @action(detail=True, methods=['get'])
+    def history(self, request, pk=None):
+        """Versions, the approval event log and per-platform go-live status."""
+        from .post_audit_views import post_history
+        return Response(post_history(self.get_object()))
 
     @action(detail=True, methods=['post'])
     def add_to_queue(self, request, pk=None):

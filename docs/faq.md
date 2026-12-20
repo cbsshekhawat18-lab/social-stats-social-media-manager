@@ -42,7 +42,7 @@ Platform tokens are encrypted at rest with Fernet, per workspace. The keys can b
 
 ## Is Social Stats production-ready?
 
-It is early-stage. It runs end to end and its 640+ backend tests pass, but it has no launch partners yet, so expect rough edges and please report them. Version 2.0.0 refuses to start in production on a weak key, missing secrets or a wildcard host.
+It is early-stage. It runs end to end and its 770+ backend tests pass, but it has no launch partners yet, so expect rough edges and please report them. Version 2.0.0 refuses to start in production on a weak key, missing secrets or a wildcard host.
 
 ## What changed in Social Stats 2.0.0?
 

@@ -44,6 +44,7 @@ from rest_framework.views import APIView
 
 from .calendar_feed import FeedError, parse_range, platform_label, workspace_tz
 from .calendar_planner_views import single_client
+from .post_audit import AuditActorMixin
 
 logger = logging.getLogger(__name__)
 
@@ -559,10 +560,11 @@ class CalendarPlanWeekView(APIView):
         return Response({'ideas': ideas, 'timezone': str(tz.key), 'goal': goal})
 
 
-class CalendarAddDraftsView(APIView):
+class CalendarAddDraftsView(AuditActorMixin, APIView):
     """The explicit "Add as drafts" step after Plan my week. Creates DRAFTS
     only (status=draft, never scheduled), flagged as AI-assisted."""
     permission_classes = [IsAuthenticated]
+    audit_source = 'ai'
 
     def post(self, request):
         from .models import UnifiedPost

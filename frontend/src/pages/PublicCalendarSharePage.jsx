@@ -10,7 +10,7 @@
  * Public, read-only calendar a team shares with its customer. No login.
  * The customer can approve a post or ask for changes.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { CheckCircle2, MessageSquareWarning } from 'lucide-react';
 
@@ -27,22 +27,27 @@ import { apiError, fmtDayTime, groupByDay, keyLabel } from '../components/calend
 import { plannerAPI } from '../services/api';
 import '../components/calendar/calendar.css';
 
-function PostRow({ item, tz, decision, canFeedback, name, onDecide }) {
+function PostRow({ item, tz, decision, canFeedback, name, onDecide, onReload }) {
   const [mode, setMode] = useState(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [stale, setStale] = useState(false);
+  useEffect(() => { setStale(false); }, [item.revision]);
   const send = async (kind) => {
     setBusy(true); setError('');
     try {
       await onDecide(item, kind, message);
       setMode(null); setMessage('');
     } catch (err) {
-      setError(apiError(err, 'Could not send. Please try again.'));
+      if (err?.response?.status === 409) setStale(true);
+      else setError(apiError(err, 'Could not send. Please try again.'));
     } finally {
       setBusy(false);
     }
   };
+  // The decision is about an older version if the team edited the post since.
+  const decidedOlder = decision?.revision && item.revision && decision.revision !== item.revision;
   return (
     <article className="cal-agenda__row" style={{ alignItems: 'flex-start', flexWrap: 'wrap', contentVisibility: 'visible' }}>
       <div style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -51,13 +56,26 @@ function PostRow({ item, tz, decision, canFeedback, name, onDecide }) {
           <strong style={{ fontSize: 14 }}>{item.platform_label}</strong>
           <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{item.start ? fmtDayTime(item.start, tz) : ''}</span>
           <StatusPill status={item.status} />
-          {decision?.decision === 'approve' && <span style={{ color: 'var(--success)', fontSize: 12, fontWeight: 600 }}>✓ Approved</span>}
-          {decision?.decision === 'changes_requested' && <span style={{ color: 'var(--warning)', fontSize: 12, fontWeight: 600 }}>Changes requested</span>}
+          {item.revision > 0 && <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>Version {item.revision}</span>}
+          {decision?.decision === 'approve' && !decidedOlder && <span style={{ color: 'var(--success)', fontSize: 12, fontWeight: 600 }}>✓ Approved</span>}
+          {decision?.decision === 'changes_requested' && !decidedOlder && <span style={{ color: 'var(--warning)', fontSize: 12, fontWeight: 600 }}>Changes requested</span>}
         </div>
+        {decidedOlder && (
+          <Alert variant="info">
+            {decision.decision === 'approve' ? 'You approved' : 'You asked for changes on'} version {decision.revision}.
+            The team has updated the post since. Please review this version.
+          </Alert>
+        )}
+        {stale && (
+          <Alert variant="warning" title="This post changed">
+            The team edited it after you opened this page. Reload to see the latest version before you decide.
+            <div style={{ marginTop: 6 }}><Button size="sm" variant="secondary" onClick={onReload}>Reload</Button></div>
+          </Alert>
+        )}
         <PlatformPreview platform={item.platform} name={item.account?.name || item.platform_label} avatar={item.account?.avatar}
           text={item.text_preview} media={item.thumbnail} when={item.start ? fmtDayTime(item.start, tz) : ''} />
         {error && <Alert variant="danger">{error}</Alert>}
-        {canFeedback && mode === null && (
+        {canFeedback && mode === null && !stale && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <Button size="sm" variant="success" icon={CheckCircle2} disabled={busy || !name.trim()} onClick={() => send('approve')}>Approve</Button>
             <Button size="sm" variant="secondary" icon={MessageSquareWarning} disabled={!name.trim()} onClick={() => setMode('changes')}>Request changes</Button>
@@ -85,20 +103,21 @@ export default function PublicCalendarSharePage() {
   const [error, setError] = useState('');
   const [name, setName] = useState(() => { try { return window.localStorage.getItem('ss.share.name') || ''; } catch { return ''; } });
 
-  useEffect(() => {
+  const load = useCallback(() => {
     let live = true;
     plannerAPI.public.get(token)
       .then((r) => { if (live) setData(r.data); })
       .catch((err) => { if (live) setError(apiError(err, 'This link is invalid, has expired or was turned off.')); });
     return () => { live = false; };
   }, [token]);
+  useEffect(() => load(), [load]);
 
   const tz = data?.timezone || 'UTC';
   const byDay = useMemo(() => groupByDay(data?.items || [], tz), [data, tz]);
   const decide = async (item, kind, message) => {
     try { window.localStorage.setItem('ss.share.name', name); } catch { /* ignore */ }
-    await plannerAPI.public.feedback(token, { post: item.source, decision: kind, message, name });
-    setData((d) => ({ ...d, decisions: { ...d.decisions, [`${item.source.type}:${item.source.id}`]: { decision: kind } } }));
+    await plannerAPI.public.feedback(token, { post: item.source, decision: kind, message, name, revision: item.revision });
+    setData((d) => ({ ...d, decisions: { ...d.decisions, [`${item.source.type}:${item.source.id}`]: { decision: kind, revision: item.revision } } }));
   };
 
   return (
@@ -128,7 +147,7 @@ export default function PublicCalendarSharePage() {
                   <div key={it.id} className="cal-note" style={{ whiteSpace: 'normal', marginBottom: 6 }}>📝 {it.title}</div>
                 ) : (
                   <PostRow key={it.id} item={it} tz={tz} name={name} canFeedback={data.allow_feedback}
-                    decision={data.decisions?.[`${it.source.type}:${it.source.id}`]} onDecide={decide} />
+                    decision={data.decisions?.[`${it.source.type}:${it.source.id}`]} onDecide={decide} onReload={load} />
                 )))}
               </section>
             ))}

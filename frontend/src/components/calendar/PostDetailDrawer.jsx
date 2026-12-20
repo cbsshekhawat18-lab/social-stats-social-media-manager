@@ -15,6 +15,7 @@ import Drawer from '../ui/Drawer';
 import Tabs from '../ui/Tabs';
 import ChannelAvatar from './ChannelAvatar';
 import PlatformPreview from './PlatformPreview';
+import PostHistory from '../approvals/PostHistory';
 import StatusPill from './StatusPill';
 import { useIsMobile } from './ComposerDrawer';
 import { calendarAPI, composerAPI, plannerAPI } from '../../services/api';
@@ -86,7 +87,7 @@ function Comments({ item }) {
  * PostDetailDrawer — preview, statistics and the team comments of a post,
  * with the post actions.
  */
-export default function PostDetailDrawer({ item, tz, open, onClose, onAction, initialTab = 'preview' }) {
+export default function PostDetailDrawer({ item, tz, open, onClose, onAction, onChanged, initialTab = 'preview' }) {
   const mobile = useIsMobile();
   const [tab, setTab] = useState(initialTab);
   const [detail, setDetail] = useState(null);
@@ -142,6 +143,7 @@ export default function PostDetailDrawer({ item, tz, open, onClose, onAction, in
             { value: 'preview', label: 'Preview' },
             { value: 'stats', label: 'Statistics' },
             { value: 'comments', label: `Comments${item.comment_count ? ` (${item.comment_count})` : ''}` },
+            ...(item.source.type === 'unified' && item.kind !== 'occurrence' ? [{ value: 'history', label: 'History' }] : []),
           ]} />
         {tab === 'preview' && (
           <PlatformPreview platform={item.platform} name={item.account?.name || item.platform_label} avatar={item.account?.avatar}
@@ -170,6 +172,7 @@ export default function PostDetailDrawer({ item, tz, open, onClose, onAction, in
         )}
         {tab === 'comments' && item.kind !== 'occurrence' && <Comments item={item} />}
         {tab === 'comments' && item.kind === 'occurrence' && <p style={{ fontSize: 13 }}>Comments live on the original post.</p>}
+        {tab === 'history' && <PostHistory postId={item.source.id} platform={item.platform} onChanged={onChanged} />}
       </div>
     </Drawer>
   );

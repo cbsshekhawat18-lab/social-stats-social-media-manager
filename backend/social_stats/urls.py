@@ -23,6 +23,7 @@ from .calendar_views import (
     CalendarPostViewSet, CalendarNoteViewSet,
     PostingScheduleViewSet, SuggestTimesView,
 )
+from .post_audit_views import ApprovalAuditExportView, ApprovalSettingsView, ApprovalTrackerView
 from .calendar_planner_views import (
     CalendarBacklogView, CalendarChannelsView, CalendarFeedView, CalendarShareLinkListView, CalendarShareLinkRevokeView,
     PostCommentDetailView, PostCommentListView, public_calendar_share, public_calendar_share_feedback,
@@ -314,6 +315,9 @@ urlpatterns = [
     path('activity/<int:activity_id>/revert/',   revert_activity,            name='activity_revert'),
 
     # Approvals ()
+    path('approvals/tracker/',                   ApprovalTrackerView.as_view(),     name='approvals_tracker'),
+    path('approvals/settings/',                  ApprovalSettingsView.as_view(),    name='approvals_settings'),
+    path('approvals/audit-export/',              ApprovalAuditExportView.as_view(), name='approvals_audit_export'),
     path('approvals/pending/',                   list_pending,           name='approvals_pending'),
     path('approvals/history/',                   list_history,           name='approvals_history'),
     path('approvals/<int:approval_id>/',         get_approval,           name='approvals_get'),

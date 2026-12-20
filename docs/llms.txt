@@ -26,6 +26,7 @@ Key facts (version 2.0.0, released 2026-11-13):
 - [Going live](https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/GOING_LIVE.html): production checklist and platform app review
 - [User guide](https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/USER_GUIDE.html): the account types and every module
 - [Content calendar](https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/CALENDAR.html): views, drag-and-drop rescheduling, client share links and optional AI
+- [Approvals and audit trail](https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/APPROVALS.html): versioned posts, who approved which version, re-approval after edits, go-live status per platform, CSV audit export
 - [FAQ](https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/faq.html): cost, platforms, self-hosting, security, 2.0.0
 - [Troubleshooting](https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/FAQ_TROUBLESHOOTING.html): fixes for common setup problems
 - [Compare](https://cbsshekhawat18-lab.github.io/social-stats-social-media-manager/COMPARISON.html): Social Stats vs Hootsuite, Buffer and Sprout Social

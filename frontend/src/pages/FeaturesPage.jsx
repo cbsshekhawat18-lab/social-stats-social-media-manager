@@ -46,7 +46,8 @@ const FEATURES = [
     bullets: [
       'Per-platform overrides without rewriting',
       'Smart scheduling with timezone-aware queues',
-      'Approval gates before publish',
+      'Content calendar with drag and drop and client share links',
+      'Approval tied to the exact version: edits need approval again',
       'Built-in media library + asset transformations',
     ],
   },
@@ -136,7 +137,7 @@ const FEATURES = [
     bullets: [
       'Role-based + per-user permission overrides',
       'Multi-client workspace assignments',
-      'Approval chains with comment threads',
+      'Approval audit trail: who approved which version, with CSV export',
       'SAML SSO on Enterprise',
     ],
   },

@@ -16,7 +16,7 @@ and the keys.
 
 > **Status:** early-stage. It runs end to end (auth, OAuth onboarding,
 > analytics, composer, AI features, the WhatsApp and Telegram bot builder,
-> marketplace) and its 640+ backend tests pass, but it has no launch partners yet:
+> marketplace) and its 770+ backend tests pass, but it has no launch partners yet:
 > expect rough edges, and please report them.
 
 ---
@@ -37,6 +37,19 @@ and the keys.
 | ![List view grouped by day](docs/images/calendar-list.png) | ![Post details drawer with a Facebook preview](docs/images/calendar-post-preview.png) |
 
 ![The calendar on a phone: month, list and the composer as a bottom sheet](docs/images/calendar-mobile.png)
+
+</details>
+
+<details>
+<summary><strong>Screenshots: approvals and audit trail</strong> (sample data)</summary>
+
+| Approvals: what waits, what was sent back, what changed | A post's history: who approved which version, and what changed since |
+|---|---|
+| ![The Approvals page with posts waiting for approval](docs/images/approvals-tracker.png) | ![Post history with the approval banner, platform status, version diff and timeline](docs/images/approvals-history.png) |
+| **Edited after approval, dark mode** | **Needs attention: a platform failed** |
+| ![Posts edited after approval in dark mode](docs/images/approvals-outdated-dark.png) | ![An approved post where LinkedIn failed with an expired token](docs/images/approvals-needs-attention.png) |
+
+![On a phone: the Approvals page, a post's history and the customer share page](docs/images/approvals-mobile.png)
 
 </details>
 
@@ -110,6 +123,7 @@ Full guides live on the **[docs site](https://cbsshekhawat18-lab.github.io/socia
 - [Going Live](docs/GOING_LIVE.md) — platform app-review & production checklist
 - [User Guide](docs/USER_GUIDE.md) — the three account types and every module
 - [Content calendar](docs/CALENDAR.md) — views, drag and drop, client share links, optional AI
+- [Approvals & audit trail](docs/APPROVALS.md) — who approved which version, re-approval after edits, CSV export
 - [FAQ & Troubleshooting](docs/FAQ_TROUBLESHOOTING.md) — common failures and fixes
 - [How it compares](docs/COMPARISON.md) — vs. closed-source SaaS tools
 
@@ -118,7 +132,7 @@ Full guides live on the **[docs site](https://cbsshekhawat18-lab.github.io/socia
 ## Features
 
 Social Stats leads with the three capabilities its test suite covers best
-(`python manage.py test social_stats`: 640+ tests, all passing on Python 3.12).
+(`python manage.py test social_stats`: 770+ tests, all passing on Python 3.12).
 
 ### 📅 Publishing to five platforms — 59 tests
 - Publishers for Facebook, Instagram, YouTube, LinkedIn and Google Business behind one
@@ -128,6 +142,10 @@ Social Stats leads with the three capabilities its test suite covers best
 - A **content calendar** with Day, Week, Month and List views, drag-and-drop rescheduling
   with undo, a channel sidebar, **client share links** for approval without a login, team
   comments, and optional AI helpers that only ever create drafts ([docs](docs/CALENDAR.md))
+- An **approval audit trail**: every edit is a numbered version, each approval is tied to the
+  exact version it covered, an edit after approval needs approval again, and you can see who
+  approved (in the app, by share link or agency request), when, and whether it went live on
+  each platform. Export the log as CSV ([docs](docs/APPROVALS.md))
 - Covered by `test_publishers_facebook` (13), `test_publishers_instagram` (13),
   `test_publishers_remaining` (25), `test_orchestrator` (8)
 

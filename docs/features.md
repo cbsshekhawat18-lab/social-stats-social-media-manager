@@ -34,8 +34,13 @@ not request, so the inbox pulls Page comments instead.
   share a read-only plan with a customer for approval; optional AI helpers
   that only create drafts. The scheduler runs every minute. See
   [Content calendar](CALENDAR.md).
-- **Client approval.** Agency posts can route through the client's approval
-  before they publish.
+- **Client approval with an audit trail.** Turn on approval per workspace and
+  posts wait until someone approves them. Every edit is a numbered version;
+  each approval is tied to the version it covered, so an edit after approval
+  needs approval again. See who approved (in the app, through a share link or
+  an agency request), when, what changed since, and whether it went live on
+  each platform; download the log as CSV. See
+  [Approvals and the audit trail](APPROVALS.md).
 - **Queues, media library and video studio** beside the composer.
 - **Drafts without accounts.** Drafting and scheduling work before any account
   is connected; publishing needs one.

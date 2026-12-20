@@ -664,7 +664,10 @@ export const composerAPI = {
     reschedule:  (id, scheduled_at) => api.post(`/composer/posts/${id}/reschedule/`, { scheduled_at }),
     cancel:      (id)       => api.post(`/composer/posts/${id}/cancel/`),
     duplicate:   (id)       => api.post(`/composer/posts/${id}/duplicate/`),
-    approve:     (id)       => api.post(`/composer/posts/${id}/approve/`),
+    approve:     (id, data = {}) => api.post(`/composer/posts/${id}/approve/`, data),
+    requestChanges: (id, data) => api.post(`/composer/posts/${id}/request_changes/`, data),
+    reject:      (id, data) => api.post(`/composer/posts/${id}/reject/`, data),
+    history:     (id, config) => api.get(`/composer/posts/${id}/history/`, config),
     addToQueue:  (id, queue_id) => api.post(`/composer/posts/${id}/add_to_queue/`, { queue_id }),
     preview:     (id)       => api.get(`/composer/posts/${id}/preview/`),
   },
@@ -724,6 +727,16 @@ export const plannerAPI = {
     feedback:  (token, data)  => publicApi.post(`/public/calendar-share/${encodeURIComponent(token)}/feedback/`, data),
   },
 };
+// Approval audit trail: what waits for approval / needs attention, and the
+// event log as CSV (docs/APPROVALS.md).
+export const approvalTrackerAPI = {
+  tracker:     (params, config) => api.get('/approvals/tracker/', { params, ...config }),
+  exportCsv:   (params)         => api.get('/approvals/audit-export/', { params, responseType: 'blob' }),
+  // { client_id, requires_approval, can_change }; PUT moves scheduled posts to "waiting" when turned on.
+  settings:    (clientId)       => api.get('/approvals/settings/', { params: { client_id: clientId } }),
+  saveSettings: (data)          => api.put('/approvals/settings/', data),
+};
+
 
 // ── Unified Inbox ──────────────────────────────────────
 export const inboxAPI = {

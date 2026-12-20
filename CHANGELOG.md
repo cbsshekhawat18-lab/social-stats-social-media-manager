@@ -2,10 +2,11 @@
 
 ## [Unreleased]
 
-A new **content calendar** with optional AI, an **AI agent** for WhatsApp and
-Telegram, **Telegram everywhere** in the bot pages, **Telegram bots**, **bring
+A new **content calendar** with optional AI, an **approval audit trail**, an
+**AI agent** for WhatsApp and Telegram, **Telegram everywhere** in the bot pages, **Telegram bots**, **bring
 your own WhatsApp provider**, and the WhatsApp bot builder: engine fixes, flow
 versions, validation, AI nodes and analytics. See `docs/CALENDAR.md`,
+`docs/APPROVALS.md`,
 `docs/AI_AGENT.md`, `docs/CONNECT_TELEGRAM.md` and `docs/CONNECT_WHATSAPP.md`.
 
 ### Content calendar
@@ -47,6 +48,41 @@ versions, validation, AI nodes and analytics. See `docs/CALENDAR.md`,
 - The global ✨ assistant button now hides while a drawer or modal is open, so
   it no longer covers their buttons.
 - **Upgrading:** run `migrate` (0073). No new settings.
+
+### Approvals and audit trail
+
+- **Every post is versioned.** Each change to the text, media, platforms or
+  per-platform text creates a numbered version with who made it and from
+  where (composer, calendar, AI, approval).
+- **Approvals are tied to a version.** Each approval records the version, who
+  approved, when, through which channel (in the app, a customer share link,
+  or an agency approval request) and an optional note. Self-approvals are
+  flagged.
+- **Editing after approval needs approval again.** The approval no longer
+  counts, the post goes back to waiting, and the edit is logged as an
+  "approval reset". Publishing checks the approved version and its content
+  hash when the scheduler picks a post up and again before each platform.
+- **Approve, Request changes and Reject** (with a note) for a specific
+  version; approving a stale version returns `409 stale_revision` instead of
+  approving text the reviewer didn't see. Approving a post scheduled for later
+  keeps it scheduled instead of publishing at once.
+- A new **Approvals** page: Waiting, Changes requested, Edited after approval,
+  Needs attention (failed platforms, late or stuck posts), Live this week, and
+  the **audit log as CSV** (up to 92 days, formula-safe).
+- A **History** tab on every post: approval state, "did it go live?" per
+  platform with the version that went out, a word-level diff between any two
+  versions, and the full timeline. Calendar cards show "Edited after approval"
+  and "Changes requested" badges.
+- **Share links** show the version and record the customer's decision against
+  it; a decision on an outdated version is refused with a reload prompt.
+- A **"Posts need approval before they publish"** switch per workspace. The
+  owner, admins and assigned staff can change it; agencies can't switch off
+  their customer's approval. Turning it on moves scheduled, unapproved posts to
+  waiting. Changes go to the activity log.
+- New endpoints: `…/composer/posts/<id>/request_changes/`, `…/reject/`,
+  `…/history/`, `/api/approvals/tracker/`, `/api/approvals/settings/`,
+  `/api/approvals/audit-export/`. Calendar feed items gain `revision` and
+  `approval_state`. All additive.
 
 ### AI agent
 
@@ -188,6 +224,11 @@ versions, validation, AI nodes and analytics. See `docs/CALENDAR.md`,
 
 ### Upgrading
 
+- Run `migrate` (0074): post versions and the approval event log. Existing
+  posts get "version 1" the first time they're saved after the upgrade, and an
+  earlier approval is attached to it.
+- **A post edited after approval now waits for approval again** in workspaces
+  that require approval. Before, an approval stayed valid after edits.
 - Run `migrate` (0067–0069): flow versions, `Client.bot_abandon_after_minutes`,
   the knowledge base, a unique constraint on WhatsApp message ids (later
   duplicates get their id blanked, rows are kept), and a recount of each

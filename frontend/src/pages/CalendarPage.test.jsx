@@ -88,6 +88,9 @@ beforeEach(() => {
 
 describe('CalendarPage', () => {
   it('switches views and remembers the last one', async () => {
+    // Put the post on today: "tomorrow" is next week when today is the last day of the week.
+    const todayPost = { ...POST, scheduled_at: at(today, 10), start: at(today, 10) };
+    plannerAPI.feed.mockResolvedValue({ data: { ...FEED, items: [todayPost] } });
     const { unmount } = renderPage();
     await screen.findByText('Winter menu is here');
     fireEvent.click(screen.getByRole('button', { name: 'Week' }));

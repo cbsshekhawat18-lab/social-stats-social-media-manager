@@ -127,10 +127,19 @@ without logging in.
 
 What happens:
 
-- **Approve** on a post that needs approval marks it approved and scheduled,
-  if its time is still in the future. It never publishes anything.
-- **Request changes** leaves the status as it is and adds the message to the
-  post's comments.
+- Each post shows its **version**. The customer's decision is recorded
+  against that exact version, with their name and the link they used. If the
+  team edits the post while the page is open, the customer is asked to
+  reload before deciding.
+- **Approve** on a post that needs approval marks that version approved and
+  schedules it, if its time is still in the future. It never publishes
+  anything.
+- **Request changes** clears any approval, adds the message to the post's
+  comments, and (in a workspace that requires approval) moves a scheduled
+  post back to waiting.
+- Who approved which version, and what changed since, is on the post's
+  **History** tab and the **Approvals** page. See
+  [Approvals and the audit trail](APPROVALS.md).
 - The link only shows the shared posts, without internal notes, team comments
   or anything from other customers.
 - Links are signed, expire, and can be revoked at any time from **Share**.

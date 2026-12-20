@@ -15,6 +15,7 @@ import {
 import ChannelAvatar from './ChannelAvatar';
 import StatusPill from './StatusPill';
 import { STATUS_META, fmtTime } from './calendarUtils';
+import { APPROVAL_META, CARD_BADGE_STATES } from '../approvals/approvalUtils';
 
 const ACTIONS = [
   { key: 'preview',   label: 'Preview',        icon: Eye },
@@ -27,7 +28,8 @@ const ACTIONS = [
 export function cardLabel(item, tz) {
   const status = STATUS_META[item.status]?.label || '';
   const when = item.start ? fmtTime(item.start, tz) : '';
-  return [status, item.platform_label, when, item.text_preview || item.title].filter(Boolean).join(', ');
+  const approval = CARD_BADGE_STATES.includes(item.approval_state) ? APPROVAL_META[item.approval_state].label : '';
+  return [status, approval, item.platform_label, when, item.text_preview || item.title].filter(Boolean).join(', ');
 }
 
 /**
@@ -88,6 +90,16 @@ export default function PostCard({ item, tz, variant = 'compact', onOpen, onActi
         <div className="cal-card__meta">
           {item.start && <span className="cal-card__time">{fmtTime(item.start, tz)}</span>}
           <StatusPill status={item.status} compact={!roomy} />
+          {CARD_BADGE_STATES.includes(item.approval_state) && (() => {
+            const meta = APPROVAL_META[item.approval_state];
+            const Icon = meta.icon;
+            return (
+              <span className="cal-card__badge cal-card__badge--warn" title={meta.label}
+                data-testid={`approval-badge-${item.id}`}>
+                <Icon size={11} aria-hidden="true" />{roomy && meta.short}
+              </span>
+            );
+          })()}
           {item.is_recurring && <Repeat size={11} aria-label="Repeats" />}
           {item.ai_assisted && <Sparkles size={11} aria-label="AI-assisted" style={{ color: 'var(--module-ai)' }} />}
           {item.comment_count > 0 && (

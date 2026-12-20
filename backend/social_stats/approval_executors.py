@@ -58,14 +58,24 @@ def _exec_publish_post(approval) -> tuple[bool, str, dict]:
     except UnifiedPost.DoesNotExist:
         return (False, 'post no longer exists', {})
 
-    # If the user edited the body before approving, persist that
-    body = payload.get('body') or payload.get('content')
-    if body and body != post.content:
-        post.content = body
-        post.save(update_fields=['content'])
+    from .post_audit import audit_actor, mark_approved
 
-    if post.status not in ('draft', 'scheduled', 'failed', 'partial', 'pending_approval'):
-        return (False, f'post is in status {post.status}; cannot publish', {'post_id': post.id})
+    # The workspace owner's decision counts as a sign-off on the version they
+    # saw, unless someone changed the post after the agency asked.
+    requested_revision = payload.get('revision')
+    unchanged = requested_revision is None or requested_revision == post.revision_number
+    with audit_actor(approval.decided_by, channel='agency', source='approval'):
+        # If the user edited the body before approving, persist that
+        body = payload.get('body') or payload.get('content')
+        if body and body != post.content:
+            post.content = body
+            post.save(update_fields=['content'])
+
+        if post.status not in ('draft', 'scheduled', 'failed', 'partial', 'pending_approval'):
+            return (False, f'post is in status {post.status}; cannot publish', {'post_id': post.id})
+        if unchanged and approval.decided_by is not None:
+            mark_approved(post, actor=approval.decided_by, channel='agency',
+                          note=(approval.user_response or '')[:2000])
 
     post.status = 'queued'
     post.scheduled_at = timezone.now()

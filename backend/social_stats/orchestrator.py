@@ -62,12 +62,11 @@ def publish_unified_post(self, unified_post_id: int):
                     unified_post_id, post.status)
         return
 
-    # Approval gate
-    if post.client.requires_approval and post.status != 'scheduled' and not post.approved_by_id:
-        post.status = 'pending_approval'
-        post.save(update_fields=['status'])
-        from .notification_watchers import notify_approver_for_post
-        notify_approver_for_post.delay(post.id)
+    # Approval gate: in a workspace that requires approval, only the exact
+    # version that was approved may go out (post_audit.py).
+    from .post_audit import block_publish, publish_allowed
+    if not publish_allowed(post):
+        block_publish(post)
         return
 
     targets = list(post.target_platforms or [])
@@ -116,6 +115,15 @@ def publish_to_platform(self, unified_post_id: int, platform: str):
         _mark_failed(log, code='no_credential',
                      message=f'No active {platform} credential — connect first')
         update_unified_post_status(post.id)
+        return
+
+    # Check the approval again: a retry can run after the post was edited.
+    from .post_audit import block_publish, publish_allowed
+    if not publish_allowed(post):
+        log.status = 'pending'
+        log.attempted_at = None
+        log.save(update_fields=['status', 'attempted_at'])
+        block_publish(post, platform=platform)
         return
 
     # Resolve content + media (apply per-platform overrides)
@@ -189,6 +197,11 @@ def publish_to_platform(self, unified_post_id: int, platform: str):
         'completed_at', 'error_code', 'error_message', 'raw_response',
     ])
 
+    from .post_audit import current_revision_quick, record_event
+    record_event(post, 'published', revision=current_revision_quick(post), actor=None,
+                 channel='system', name='', platform=platform,
+                 metadata={'url': log.platform_url, 'platform_post_id': log.platform_post_id})
+
     # Mark referenced media as used
     MediaAsset.objects.filter(used_in_posts=post, is_used=False).update(is_used=True)
 
@@ -248,6 +261,14 @@ def _mark_failed(log: PlatformPublishLog, *, code: str, message: str):
     log.error_message = (message or '')[:500]
     log.completed_at = timezone.now()
     log.save(update_fields=['status', 'error_code', 'error_message', 'completed_at'])
+    try:
+        from .post_audit import current_revision_quick, record_event
+        post = log.unified_post
+        record_event(post, 'publish_failed', revision=current_revision_quick(post), actor=None,
+                     channel='system', name='', platform=log.platform,
+                     note=log.error_message[:300], metadata={'code': log.error_code})
+    except Exception:  # the failure itself is already saved on the log
+        logger.exception('could not record publish_failed for log %s', log.pk)
 
 
 def update_unified_post_status(unified_post_id: int):

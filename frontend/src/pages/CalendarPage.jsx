@@ -646,7 +646,7 @@ export default function CalendarPage({ clientId: propClientId }) {
         onSaved={(post, message) => { toast.success(message); refresh(); }} />
 
       <PostDetailDrawer item={detail.item} tz={tz} open={!!detail.item} initialTab={detail.tab}
-        onClose={() => setDetail({ item: null, tab: 'preview' })} onAction={onAction} />
+        onClose={() => setDetail({ item: null, tab: 'preview' })} onAction={onAction} onChanged={refresh} />
 
       <PostActionsSheet item={menu} open={!!menu} onClose={() => setMenu(null)} onAction={onAction} />
 

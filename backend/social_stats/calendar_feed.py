@@ -268,8 +268,17 @@ def _unified_items(post, *, ctx) -> list:
             'can_drag': movable,
             'can_retry': status == 'failed' and ctx['can_write'],
             'metrics': _engagement_metrics(log) if status == 'published' else None,
+            'revision': post.revision_number,
+            'approval_state': _approval_state(post),
         })
     return items
+
+
+def _approval_state(post) -> str:
+    from .post_audit import state_from_annotations
+    requires = bool(getattr(post.client, 'requires_approval', False)) if 'client' in post._state.fields_cache \
+        else False
+    return state_from_annotations(post, requires)
 
 
 def _occurrence_items(post, start, end, *, ctx) -> list:
@@ -404,12 +413,14 @@ def build_feed(*, client_ids: Optional[list], start, end, tz, profile, request=N
     unified_qs = (_scope(UnifiedPost.objects.all())
                   .exclude(status='cancelled')
                   .filter(in_range | Q(is_recurring=True, scheduled_at__lt=end))
-                  .select_related('created_by')
+                  .select_related('created_by', 'client')
                   .prefetch_related(Prefetch(
                       'publish_logs',
                       queryset=PlatformPublishLog.objects.select_related('engagement')))
                   .annotate(comment_count=Count('team_comments', distinct=True))
                   .order_by('scheduled_at', 'id'))
+    from .post_audit import annotate_approval
+    unified_qs = annotate_approval(unified_qs)
     calendar_qs = (_scope(CalendarPost.objects.all())
                    .filter(in_range)
                    .select_related('created_by')

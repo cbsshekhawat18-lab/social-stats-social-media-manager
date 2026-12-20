@@ -67,6 +67,7 @@
 .cal-card:hover .cal-card__actions, .cal-card:focus-within .cal-card__actions { display: flex; }
 @media (hover: none) { .cal-card__actions { display: flex; position: static; box-shadow: none; border: 0; background: transparent; } }
 .cal-card__badge { display: inline-flex; align-items: center; gap: 2px; font-size: 10px; color: var(--text-tertiary); }
+.cal-card__badge--warn { color: var(--warning); font-weight: 600; }
 
 /* ── Channel avatar ─────────────────────────────────────────────────────── */
 .cal-avatar { position: relative; flex: 0 0 auto; }

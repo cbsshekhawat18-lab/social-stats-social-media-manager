@@ -1955,6 +1955,11 @@ class UnifiedPost(models.Model):
     tags              = models.JSONField(default=list, blank=True, help_text='Free-form labels / campaign names')
     approved_by       = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_unified_posts')
     approved_at       = models.DateTimeField(null=True, blank=True)
+    # Approval audit trail (post_audit.py): the latest content version, and the
+    # version that was approved. An approval counts only while they match.
+    revision_number   = models.PositiveIntegerField(default=0)
+    approved_revision = models.ForeignKey('social_stats.PostRevision', on_delete=models.SET_NULL,
+                                          null=True, blank=True, related_name='+')
 
     class Meta:
         ordering = ['-created_at']
@@ -2610,6 +2615,12 @@ from .calendar_planner_models import (  # noqa: E402,F401
     CalendarShareLink,
     PostComment,
     UserAIPreference,
+)
+
+# ── Approval audit trail (post versions + append-only approval events) ──
+from .post_audit_models import (  # noqa: E402,F401
+    PostRevision,
+    PostApprovalEvent,
 )
 
 # ── security build-out — active session tracking ──────────────────────

@@ -42,6 +42,11 @@ The [content calendar](CALENDAR.md) shows every post by day, week or month.
 Drag posts to move them, filter by channel or tag, and send a customer a
 share link so they can approve the plan without logging in.
 
+**Publish → Approvals** shows what waits for approval, what was sent back,
+what changed after it was approved, and which platforms failed. Every post has
+a **History** with each version, who approved which one, and whether it went
+live. See [Approvals and the audit trail](APPROVALS.md).
+
 ![The composer: pick the platforms, write once, preview per network, then save, preflight or publish](images/composer.png)
 
 ### Unified inbox

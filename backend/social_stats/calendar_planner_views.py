@@ -197,7 +197,7 @@ SHARE_MAX_DAYS = 90
 SHARE_DEFAULT_DAYS = 14
 _PUBLIC_FIELDS = ('kind', 'id', 'source', 'platform', 'platform_label', 'platforms', 'account',
                   'status', 'scheduled_at', 'published_at', 'start', 'title', 'text_preview',
-                  'thumbnail', 'media_type', 'date', 'comment_count')
+                  'thumbnail', 'media_type', 'date', 'comment_count', 'revision')
 
 
 class ShareViewThrottle(AnonRateThrottle):
@@ -354,6 +354,15 @@ def _decisions(link, items):
               .exclude(kind='comment').order_by('created_at')):
         key = f'unified:{c.unified_post_id}' if c.unified_post_id else f'calendar:{c.calendar_post_id}'
         out[key] = {'decision': c.kind, 'at': c.created_at.isoformat(), 'by': c.author_name}
+    # Composer posts: which version the customer decided on.
+    from .post_audit_models import PostApprovalEvent
+    for ev in (PostApprovalEvent.objects.filter(share_link=link, kind__in=('approved', 'changes_requested'))
+               .select_related('revision').order_by('created_at', 'id')):
+        out[f'unified:{ev.unified_post_id}'] = {
+            'decision': 'approve' if ev.kind == 'approved' else 'changes_requested',
+            'at': ev.created_at.isoformat(), 'by': ev.actor_name,
+            'revision': ev.revision.number if ev.revision_id else None,
+        }
     return out
 
 
@@ -421,26 +430,47 @@ def public_calendar_share_feedback(request, token):
     if not any(i['kind'] == 'post' and i['source'] == {'type': kind, 'id': pk} for i in items):
         return Response({'error': 'That post is not part of this link.'}, status=404)
 
+    from .post_audit import (
+        StaleRevision, audit_actor, check_expected_revision, clear_approval, current_revision,
+        mark_approved, record_event,
+    )
+
     model = UnifiedPost if kind == 'unified' else CalendarPost
-    with transaction.atomic():
-        post = model.objects.select_for_update().filter(pk=pk, client_id=link.client_id).first()
+    with transaction.atomic(), audit_actor(None, channel='share_link', source='approval', name=name):
+        post = (model.objects.select_for_update().filter(pk=pk, client_id=link.client_id).first())
         if post is None:
             return Response({'error': 'That post is not part of this link.'}, status=404)
+        reviewable = kind == 'unified' and post.status not in ('published', 'partial', 'publishing',
+                                                                'queued', 'cancelled')
+        if reviewable and decision != 'comment':
+            try:
+                check_expected_revision(post, data.get('revision'))
+            except StaleRevision as exc:
+                return Response({
+                    'error': 'This post changed since you opened the page. Reload to see the latest version.',
+                    'code': 'stale_revision', 'current_revision': exc.current,
+                }, status=409)
         comment = PostComment.objects.create(
             client_id=link.client_id,
             unified_post=post if kind == 'unified' else None,
             calendar_post=post if kind == 'calendar' else None,
             author_name=name, body=message, kind=decision, share_link=link,
         )
-        new_status = post.status
-        if decision == 'approve' and kind == 'unified' and post.status == 'pending_approval':
-            post.approved_at = timezone.now()
-            fields = ['approved_at', 'updated_at']
-            if post.scheduled_at and post.scheduled_at > timezone.now():
+        if reviewable and decision == 'approve':
+            mark_approved(post, actor=None, channel='share_link', name=name, note=message,
+                          share_link=link)
+            if post.status == 'pending_approval' and post.scheduled_at and post.scheduled_at > timezone.now():
                 post.status = 'scheduled'
-                fields.append('status')
-            post.save(update_fields=fields)
-            new_status = post.status
+                post.save(update_fields=['status', 'updated_at'])
+        elif reviewable and decision == 'changes_requested':
+            clear_approval(post)
+            post.client.refresh_from_db(fields=['requires_approval'])
+            if post.client.requires_approval and post.status == 'scheduled':
+                post.status = 'pending_approval'
+                post.save(update_fields=['status', 'updated_at'])
+            record_event(post, 'changes_requested', revision=current_revision(post), actor=None,
+                         channel='share_link', name=name, note=message, share_link=link)
+        new_status = post.status
 
     label = {'approve': 'approved', 'changes_requested': 'asked for changes on',
              'comment': 'commented on'}[decision]

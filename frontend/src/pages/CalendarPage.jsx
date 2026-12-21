@@ -381,7 +381,7 @@ export default function CalendarPage({ clientId: propClientId }) {
         }
       } else if (action === 'retry') {
         const r = await composerAPI.posts.publishNow(item.source.id);
-        toast.success(r.data?.status === 'pending_approval' ? 'Sent for approval' : 'Publishing again — check back in a minute');
+        toast.success(r.data?.status === 'pending_approval' ? 'Sent for approval' : 'Retrying only the failed platforms — check back in a minute');
         refresh();
       }
     } catch (err) {

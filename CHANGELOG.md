@@ -187,6 +187,14 @@ versions, validation, AI nodes and analytics. See `docs/CALENDAR.md`,
 
 ### Fixes
 
+- **Retry no longer creates duplicate posts.** Retrying a partly published post
+  now sends it only to the platforms that failed; the ones that succeeded keep
+  their original post and link. A post is no longer shown as partly published
+  while a platform is still waiting (for example on a rate limit), and a
+  publish task that is delivered twice doesn't post twice. To post again on
+  purpose, use **Duplicate**.
+- When a post fails on every platform, the failure notification and activity
+  entry are now created, with the reason.
 - Preflight checks the media attached to each platform: missing or foreign
   uploads, non-URL media, carousels with fewer than 2 items, and image/video
   posts with nothing attached are reported.

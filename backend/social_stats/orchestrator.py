@@ -13,7 +13,8 @@ Two Celery tasks:
   - publish_unified_post(unified_post_id):
       Fan-out task: looks at the UnifiedPost's target_platforms, creates one
       PlatformPublishLog per platform, and dispatches publish_to_platform
-      for each. Sets the parent post status to 'publishing'.
+      for each. Sets the parent post status to 'publishing'. On a retry,
+      platforms that already have the post are skipped.
 
   - publish_to_platform(unified_post_id, platform):
       Per-platform task. Picks the right publisher method based on
@@ -79,13 +80,26 @@ def publish_unified_post(self, unified_post_id: int):
     post.status = 'publishing'
     post.save(update_fields=['status'])
 
-    for platform in targets:
-        # Materialize a log row per platform up-front so the UI shows them.
+    # On a retry, leave the platforms that already have the post alone: sending
+    # again would create a duplicate live post there.
+    already_sent = set(
+        post.publish_logs.filter(status='success').values_list('platform', flat=True)
+    )
+    remaining = [p for p in targets if p not in already_sent]
+    if not remaining:
+        update_unified_post_status(post.id)
+        return
+
+    # Materialize every log row before dispatching any, so the UI shows them and
+    # a platform that finishes early doesn't see a stale 'failed' row from the
+    # previous attempt.
+    for platform in remaining:
         PlatformPublishLog.objects.update_or_create(
             unified_post=post, platform=platform,
             defaults={'status': 'pending', 'attempted_at': None,
                       'error_code': '', 'error_message': ''},
         )
+    for platform in remaining:
         publish_to_platform.delay(post.id, platform)
 
 
@@ -102,6 +116,14 @@ def publish_to_platform(self, unified_post_id: int, platform: str):
         log = PlatformPublishLog.objects.create(
             unified_post=post, platform=platform, status='pending',
         )
+
+    # acks_late means this task can be delivered again after it has finished.
+    if log.status == 'success':
+        # Finish the parent if the first run stopped before doing so. Any other
+        # status (cancelled, rescheduled...) was set later and must stay.
+        if post.status == 'publishing':
+            update_unified_post_status(post.id)
+        return
 
     log.status = 'publishing'
     log.attempted_at = timezone.now()
@@ -278,12 +300,17 @@ def update_unified_post_status(unified_post_id: int):
     except UnifiedPost.DoesNotExist:
         return
 
-    statuses = list(post.publish_logs.values_list('status', flat=True))
-    targets = post.target_platforms or []
+    # Only current targets count: a platform removed from the post since the last
+    # attempt keeps its log row.
+    targets = set(post.target_platforms or [])
+    target_logs = post.publish_logs.filter(platform__in=targets)
+    statuses = list(target_logs.values_list('status', flat=True))
     if not statuses or len(statuses) < len(targets):
         # Some children haven't been touched yet → still publishing.
-        if post.status not in ('publishing',):
-            return
+        return
+    if any(s in ('pending', 'publishing') for s in statuses):
+        # Still in progress, e.g. waiting for a rate-limit retry. Calling this
+        # 'partial' would offer Retry and send that platform twice.
         return
 
     if all(s == 'success' for s in statuses):
@@ -331,8 +358,8 @@ def update_unified_post_status(unified_post_id: int):
         try:
             from .events.publisher import EventPublisher
             # Pull a representative reason from the first failed publish_log.
-            failed_log = post.publish_logs.filter(status='failed').first()
-            reason = (failed_log.error if failed_log and failed_log.error else 'all platforms failed')
+            failed_log = target_logs.filter(status='failed').first()
+            reason = (failed_log.error_message if failed_log else '') or 'all platforms failed'
             EventPublisher.publish(
                 'post.failed',
                 client=post.client,
